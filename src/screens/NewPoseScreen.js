@@ -18,25 +18,31 @@ export default function NewPoseScreen({ onBack, onContinue }) {
   const [selectedImage, setSelectedImage] = useState(null);
 
   async function handlePickImage() {
-    const permission =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (!permission.granted) {
-      Alert.alert(
-        'Permissão necessária',
-        'Precisamos de acesso à sua galeria para escolher uma referência.'
-      );
-      return;
-    }
+      if (!permission.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Precisamos acessar suas fotos para escolher uma referência.'
+        );
+        return;
+      }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      quality: 1,
-    });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+        exif: true,
+      });
 
-    if (!result.canceled) {
-      setSelectedImage(result.assets[0].uri);
+      if (!result.canceled && result.assets?.length > 0) {
+        setSelectedImage(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Erro ao selecionar referência:', error);
+      Alert.alert('Ops!', 'Não foi possível selecionar essa imagem.');
     }
   }
 
@@ -58,8 +64,9 @@ export default function NewPoseScreen({ onBack, onContinue }) {
         <Text style={styles.title}>Choose your reference.</Text>
 
         <Text style={styles.description}>
-          Toda boa pose começa com uma referência.
-          Escolha uma imagem para começar.
+          Escolha uma imagem para usar como referência.
+          Você poderá ajustar posição, tamanho e transparência
+          depois, diretamente na câmera.
         </Text>
 
         <TouchableOpacity
@@ -71,6 +78,7 @@ export default function NewPoseScreen({ onBack, onContinue }) {
             <Image
               source={{ uri: selectedImage }}
               style={styles.selectedImage}
+              resizeMode="contain"
             />
           ) : (
             <View style={styles.placeholder}>
@@ -81,21 +89,29 @@ export default function NewPoseScreen({ onBack, onContinue }) {
               </Text>
 
               <Text style={styles.imageSubtitle}>
-                Escolha uma foto da sua galeria
+                A imagem será mantida no formato original
               </Text>
             </View>
           )}
         </TouchableOpacity>
 
+        {selectedImage && (
+          <TouchableOpacity onPress={handlePickImage}>
+            <Text style={styles.changeImage}>
+              ESCOLHER OUTRA FOTO
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
-            style={[
-                styles.button,
-                !selectedImage && styles.buttonDisabled,
-            ]}
-            disabled={!selectedImage}
-            onPress={() => onContinue(selectedImage)}
-            >
-            <Text style={styles.buttonText}>CONTINUAR</Text>
+          style={[
+            styles.button,
+            !selectedImage && styles.buttonDisabled,
+          ]}
+          disabled={!selectedImage}
+          onPress={() => onContinue(selectedImage)}
+        >
+          <Text style={styles.buttonText}>CONTINUAR</Text>
         </TouchableOpacity>
       </View>
 
@@ -172,6 +188,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderRadius: 16,
     overflow: 'hidden',
+    backgroundColor: COLORS.sand,
   },
 
   placeholder: {
@@ -203,7 +220,15 @@ const styles = StyleSheet.create({
   selectedImage: {
     width: '100%',
     height: '100%',
-    resizeMode: 'contain',
+  },
+
+  changeImage: {
+    fontFamily: 'GeistMono',
+    fontSize: 9,
+    letterSpacing: 1,
+    color: COLORS.blue,
+    textAlign: 'center',
+    marginTop: 12,
   },
 
   button: {

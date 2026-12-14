@@ -1,5 +1,8 @@
 
+import 'react-native-gesture-handler';
+
 import { useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 
 import {
@@ -18,6 +21,7 @@ import {
 import HomeScreen from './src/screens/HomeScreen';
 import NewPoseScreen from './src/screens/NewPoseScreen';
 import CameraScreen from './src/screens/CameraScreen';
+import GalleryScreen from './src/screens/GalleryScreen';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState('home');
@@ -34,30 +38,31 @@ export default function App() {
     return null;
   }
 
-  if (currentScreen === 'newPose') {
-    return (
-      <NewPoseScreen
-        onBack={() => setCurrentScreen('home')}
-        onContinue={(image) => {
-          setReferenceImage(image);
-          setCurrentScreen('camera');
-        }}
-      />
-    );
-  }
-
-  if (currentScreen === 'camera') {
-    return (
-      <CameraScreen
-        referenceImage={referenceImage}
-        onBack={() => setCurrentScreen('newPose')}
-      />
-    );
-  }
-
   return (
-    <HomeScreen
-      onStart={() => setCurrentScreen('newPose')}
-    />
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      {currentScreen === 'newPose' ? (
+        <NewPoseScreen
+          onBack={() => setCurrentScreen('home')}
+          onContinue={(image) => {
+            setReferenceImage(image);
+            setCurrentScreen('camera');
+          }}
+        />
+      ) : currentScreen === 'camera' ? (
+        <CameraScreen
+          referenceImage={referenceImage}
+          onBack={() => setCurrentScreen('newPose')}
+          onOpenGallery={() => setCurrentScreen('gallery')}
+        />
+      ) : currentScreen === 'gallery' ? (
+        <GalleryScreen
+          onBack={() => setCurrentScreen('camera')}
+        />
+      ) : (
+        <HomeScreen
+          onStart={() => setCurrentScreen('newPose')}
+        />
+      )}
+    </GestureHandlerRootView>
   );
 }

@@ -1,20 +1,13 @@
 
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from '../theme/colors';
 
-export default function HomeScreen({ onStart }) {
-    function handleStart() {
-        if (onStart) {
-            onStart();
-        }
-    }
-
+export default function HomeScreen({ onStart, onOpenGallery }) {
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {/* Cabeçalho */}
       <View style={styles.header}>
         <Text style={styles.headerLabel}>
           PHOTOGRAPHY, REIMAGINED.
@@ -23,20 +16,16 @@ export default function HomeScreen({ onStart }) {
         <Text style={styles.headerNumber}>001</Text>
       </View>
 
-      {/* Conteúdo principal */}
       <View style={styles.content}>
-
-        {/* Símbolo da POSEL */}
         <View style={styles.symbolContainer}>
-            <View style={styles.circleLeft} />
-            <View style={styles.circleRight} />
+          <View style={styles.circleLeft} />
+          <View style={styles.circleRight} />
 
-            <View style={styles.intersection}>
-               <View style={styles.lensCenter} />
-            </View>
+          <View style={styles.intersection}>
+            <View style={styles.lensCenter} />
+          </View>
         </View>
 
-        {/* Nome */}
         <Text style={styles.logo}>POSEL</Text>
 
         <Text style={styles.subtitle}>
@@ -51,18 +40,23 @@ export default function HomeScreen({ onStart }) {
           Your own perspective.
         </Text>
 
-        {/* Botão */}
         <TouchableOpacity
           style={styles.button}
           activeOpacity={0.8}
-          onPress={handleStart}
+          onPress={onStart}
         >
           <Text style={styles.buttonText}>COMEÇAR</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={styles.galleryButton}
+          activeOpacity={0.7}
+          onPress={onOpenGallery}
+        >
+          <Text style={styles.galleryButtonText}>MINHA GALERIA</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Rodapé */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
           INSPIRE · ALIGN · CAPTURE
@@ -108,8 +102,8 @@ const styles = StyleSheet.create({
   },
 
   symbolContainer: {
-    width: 100,
-    height: 65,
+    width: 130,
+    height: 95,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 22,
@@ -117,79 +111,51 @@ const styles = StyleSheet.create({
 
   circleLeft: {
     position: 'absolute',
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 1.2,
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 2.5,
     borderColor: COLORS.ink,
-    left: 12,
+    left: 10,
   },
 
   circleRight: {
     position: 'absolute',
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 1.2,
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 2.5,
     borderColor: COLORS.ink,
-    right: 12,
+    right: 10,
   },
 
-  symbolContainer: {
-  width: 130,
-  height: 95,
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginBottom: 22,
-},
+  intersection: {
+    position: 'absolute',
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: COLORS.blue,
+    borderWidth: 2,
+    borderColor: COLORS.bone,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
-circleLeft: {
-  position: 'absolute',
-  width: 78,
-  height: 78,
-  borderRadius: 39,
-  borderWidth: 2.5,
-  borderColor: COLORS.ink,
-  left: 10,
-},
+  lensCenter: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: COLORS.bone,
+    backgroundColor: COLORS.blue,
+  },
 
-circleRight: {
-  position: 'absolute',
-  width: 78,
-  height: 78,
-  borderRadius: 39,
-  borderWidth: 2.5,
-  borderColor: COLORS.ink,
-  right: 10,
-},
-
-intersection: {
-  position: 'absolute',
-  width: 27,
-  height: 27,
-  borderRadius: 14,
-  backgroundColor: COLORS.blue,
-  borderWidth: 2,
-  borderColor: COLORS.bone,
-  justifyContent: 'center',
-  alignItems: 'center',
-},
-
-lensCenter: {
-  width: 11,
-  height: 11,
-  borderRadius: 6,
-  borderWidth: 1.5,
-  borderColor: COLORS.bone,
-  backgroundColor: COLORS.blue,
-},
-
- logo: {
-  fontFamily: 'System',
-  fontSize: 49,
-  letterSpacing: 9,
-  color: COLORS.ink,
-},
+  logo: {
+    fontFamily: 'System',
+    fontSize: 49,
+    letterSpacing: 9,
+    color: COLORS.ink,
+  },
 
   subtitle: {
     fontFamily: 'GeistMono',
@@ -230,6 +196,19 @@ lensCenter: {
     fontSize: 10,
     letterSpacing: 2,
     color: COLORS.bone,
+  },
+
+  galleryButton: {
+    marginTop: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+  },
+
+  galleryButtonText: {
+    fontFamily: 'GeistMedium',
+    fontSize: 10,
+    letterSpacing: 1.8,
+    color: COLORS.stone,
   },
 
   footer: {
