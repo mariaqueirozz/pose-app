@@ -11,16 +11,18 @@ import {
   Image,
   ActivityIndicator,
   Alert,
-  ScrollView,
 } from 'react-native';
 
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
 
-import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { getPhotos } from '../storage/database';
 
 export default function GalleryScreen({ onBack }) {
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors);
+
   const [activeTab, setActiveTab] = useState('posel');
   const [photos, setPhotos] = useState([]);
   const [phonePhotos, setPhonePhotos] = useState([]);
@@ -38,54 +40,51 @@ export default function GalleryScreen({ onBack }) {
     }
   }
 
+  async function loadPhonePhotos() {
+    try {
+      const permission =
+        await MediaLibrary.requestPermissionsAsync(false);
 
-async function loadPhonePhotos() {
-  try {
-    const permission =
-      await MediaLibrary.requestPermissionsAsync(false);
+      if (!permission.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Autorize o acesso às fotos do celular para visualizar sua galeria.'
+        );
+        return;
+      }
 
-    if (!permission.granted) {
-      Alert.alert(
-        'Permissão necessária',
-        'Autorize o acesso às fotos do celular para visualizar sua galeria.'
+      const result = await MediaLibrary.getAssetsAsync({
+        first: 100,
+        mediaType: ['photo'],
+        sortBy: [['creationTime', false]],
+      });
+
+      const photosWithUris = await Promise.all(
+        result.assets.map(async (asset) => {
+          try {
+            const info = await MediaLibrary.getAssetInfoAsync(asset);
+
+            return {
+              ...asset,
+              uri: info.localUri || info.uri || asset.uri,
+            };
+          } catch (error) {
+            console.log('Erro ao obter foto:', error);
+            return null;
+          }
+        })
       );
-      return;
+
+      setPhonePhotos(photosWithUris.filter(Boolean));
+    } catch (error) {
+      console.error('Erro ao carregar galeria do celular:', error);
+
+      Alert.alert(
+        'Ops!',
+        'Não foi possível carregar as fotos do celular.'
+      );
     }
-
-    const result = await MediaLibrary.getAssetsAsync({
-      first: 100,
-      mediaType: ['photo'],
-      sortBy: [['creationTime', false]],
-    });
-
-    const photosWithUris = await Promise.all(
-      result.assets.map(async (asset) => {
-        try {
-          const info = await MediaLibrary.getAssetInfoAsync(asset);
-
-          return {
-            ...asset,
-            uri: info.localUri || info.uri || asset.uri,
-          };
-        } catch (error) {
-          console.log('Erro ao obter foto:', error);
-          return null;
-        }
-      })
-    );
-
-    setPhonePhotos(photosWithUris.filter(Boolean));
-
-  } catch (error) {
-    console.error('Erro ao carregar galeria do celular:', error);
-
-    Alert.alert(
-      'Ops!',
-      'Não foi possível carregar as fotos do celular.'
-    );
   }
-}
-
 
   async function changeTab(tab) {
     setActiveTab(tab);
@@ -206,11 +205,14 @@ async function loadPhonePhotos() {
     return (
       <View style={styles.viewer}>
         <View style={styles.viewerHeader}>
-          <TouchableOpacity onPress={() => setSelectedPhoto(null)}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => setSelectedPhoto(null)}
+          >
             <Text style={styles.viewerBack}>← VOLTAR</Text>
           </TouchableOpacity>
 
-          <Text style={styles.number}>POSEL / FOTO</Text>
+          <Text style={styles.viewerNumber}>POSEL / FOTO</Text>
         </View>
 
         <View style={styles.fullImageContainer}>
@@ -229,7 +231,7 @@ async function loadPhonePhotos() {
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator color={COLORS.bone} />
+                <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.actionButtonText}>
                   SALVAR NO CELULAR
@@ -257,18 +259,18 @@ async function loadPhonePhotos() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={onBack}
+        >
           <Text style={styles.back}>← VOLTAR</Text>
         </TouchableOpacity>
 
-        <Text style={styles.number}>POSEL / 002</Text>
       </View>
 
       <View style={styles.titleArea}>
         <Text style={styles.eyebrow}>YOUR MOMENTS</Text>
-
         <Text style={styles.title}>Galeria.</Text>
-
         <Text style={styles.description}>
           Suas fotografias, guardadas aqui.
         </Text>
@@ -312,7 +314,7 @@ async function loadPhonePhotos() {
 
       {loading ? (
         <ActivityIndicator
-          color={COLORS.blue}
+          color={colors.blue}
           style={styles.loader}
         />
       ) : currentPhotos.length === 0 ? (
@@ -343,7 +345,6 @@ async function loadPhonePhotos() {
         />
       )}
 
-      {/* BOTÃO PARA VOLTAR DIRETO À CÂMERA */}
       <TouchableOpacity
         style={styles.cameraFab}
         onPress={onBack}
@@ -353,205 +354,221 @@ async function loadPhonePhotos() {
         <MaterialCommunityIcons
           name="camera-outline"
           size={28}
-          color={COLORS.bone}
+          color={colors.bone}
         />
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bone,
-    paddingHorizontal: 24,
-    paddingTop: 60,
-  },
+function createStyles(colors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bone,
+      paddingHorizontal: 24,
+      paddingTop: 60,
+    },
 
     cameraFab: {
-    position: 'absolute',
-    bottom: 32,
-    right: 24,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: COLORS.ink,
-    alignItems: 'center',
+      position: 'absolute',
+      bottom: 32,
+      right: 24,
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: colors.ink,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+
+    backButton: {
+    minWidth: 110,
+    minHeight: 52,
+    paddingHorizontal: 8,
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
+    alignItems: 'flex-start',
+    },
 
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  back: {
+    back: {
     fontFamily: 'GeistMedium',
-    fontSize: 11,
-    letterSpacing: 1.5,
-    color: COLORS.ink,
-  },
-
-  number: {
-    fontFamily: 'GeistMono',
-    fontSize: 10,
-    color: COLORS.stone,
-  },
-
-  titleArea: {
-    marginTop: 45,
-    marginBottom: 25,
-  },
-
-  eyebrow: {
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
-    letterSpacing: 2,
-    color: COLORS.blue,
-  },
-
-  title: {
-    fontFamily: 'InstrumentSerif',
-    fontSize: 48,
-    color: COLORS.ink,
-    marginTop: 5,
-  },
-
-  description: {
-    fontFamily: 'Geist',
     fontSize: 13,
-    color: COLORS.stone,
-    marginTop: 5,
-  },
-
-  tabs: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.sand,
-    marginBottom: 15,
-  },
-
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-
-  activeTab: {
-    borderBottomColor: COLORS.blue,
-  },
-
-  tabText: {
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
-    letterSpacing: 1,
-    color: COLORS.stone,
-  },
-
-  activeTabText: {
-    color: COLORS.blue,
-  },
-
-  grid: {
-    paddingBottom: 40,
-  },
-
-  photoContainer: {
-    flex: 1,
-    margin: 5,
-    aspectRatio: 0.75,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: COLORS.sand,
-  },
-
-  photo: {
-    width: '100%',
-    height: '100%',
-  },
-
-  loader: {
-    marginTop: 40,
-  },
-
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 100,
-  },
-
-  emptyTitle: {
-    fontFamily: 'InstrumentSerif',
-    fontSize: 27,
-    color: COLORS.ink,
-  },
-
-  emptyText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
-    color: COLORS.stone,
-    marginTop: 8,
-    textAlign: 'center',
-  },
-
-  viewer: {
-    flex: 1,
-    backgroundColor: '#111111',
-    paddingTop: 60,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-  },
-
-  viewerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  viewerBack: {
-    color: COLORS.bone,
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
     letterSpacing: 1.5,
-  },
+    color: colors.ink,
+    },
 
-  fullImageContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: 20,
-  },
+    number: {
+      fontFamily: 'GeistMono',
+      fontSize: 10,
+      color: colors.stone,
+    },
 
-  fullImage: {
-    width: '100%',
-    height: '100%',
-  },
+    titleArea: {
+      marginTop: 45,
+      marginBottom: 25,
+    },
 
-  viewerActions: {
-    gap: 12,
-  },
+    eyebrow: {
+      fontFamily: 'GeistMedium',
+      fontSize: 10,
+      letterSpacing: 2,
+      color: colors.blue,
+    },
 
-  actionButton: {
-    height: 48,
-    borderRadius: 30,
-    backgroundColor: COLORS.blue,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+    title: {
+      fontFamily: 'InstrumentSerif',
+      fontSize: 48,
+      color: colors.ink,
+      marginTop: 5,
+    },
 
-  actionButtonText: {
-    color: '#FFFFFF',
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
-    letterSpacing: 1.2,
-  },
-});
+    description: {
+      fontFamily: 'Geist',
+      fontSize: 13,
+      color: colors.stone,
+      marginTop: 5,
+    },
+
+    tabs: {
+      flexDirection: 'row',
+      borderBottomWidth: 1,
+      borderBottomColor: colors.sand,
+      marginBottom: 15,
+    },
+
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 14,
+      borderBottomWidth: 2,
+      borderBottomColor: 'transparent',
+    },
+
+    activeTab: {
+      borderBottomColor: colors.blue,
+    },
+
+    tabText: {
+      fontFamily: 'GeistMedium',
+      fontSize: 10,
+      letterSpacing: 1,
+      color: colors.stone,
+    },
+
+    activeTabText: {
+      color: colors.blue,
+    },
+
+    grid: {
+      paddingBottom: 40,
+    },
+
+    photoContainer: {
+      flex: 1,
+      margin: 5,
+      aspectRatio: 0.75,
+      borderRadius: 12,
+      overflow: 'hidden',
+      backgroundColor: colors.sand,
+    },
+
+    photo: {
+      width: '100%',
+      height: '100%',
+    },
+
+    loader: {
+      marginTop: 40,
+    },
+
+    empty: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingBottom: 100,
+    },
+
+    emptyTitle: {
+      fontFamily: 'InstrumentSerif',
+      fontSize: 27,
+      color: colors.ink,
+    },
+
+    emptyText: {
+      fontFamily: 'Geist',
+      fontSize: 12,
+      color: colors.stone,
+      marginTop: 8,
+      textAlign: 'center',
+    },
+
+    viewer: {
+      flex: 1,
+      backgroundColor: colors.bone,
+      paddingTop: 60,
+      paddingBottom: 30,
+      paddingHorizontal: 20,
+    },
+
+    viewerHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+
+    viewerBack: {
+      color: colors.ink,
+      fontFamily: 'GeistMedium',
+      fontSize: 11,
+      letterSpacing: 1.5,
+    },
+
+    viewerNumber: {
+      fontFamily: 'GeistMono',
+      fontSize: 10,
+      color: colors.stone,
+    },
+
+    fullImageContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginVertical: 20,
+    },
+
+    fullImage: {
+      width: '100%',
+      height: '100%',
+    },
+
+    viewerActions: {
+      gap: 12,
+    },
+
+    actionButton: {
+      height: 48,
+      borderRadius: 30,
+      backgroundColor: colors.blue,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+
+    actionButtonText: {
+      color: '#FFFFFF',
+      fontFamily: 'GeistMedium',
+      fontSize: 10,
+      letterSpacing: 1.2,
+    },
+  });
+}

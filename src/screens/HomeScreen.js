@@ -1,19 +1,35 @@
 
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { COLORS } from '../theme/colors';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-export default function HomeScreen({ onStart, onOpenGallery }) {
+import { useTheme } from '../theme/ThemeContext';
+
+export default function HomeScreen({ onStart, onOpenProfile }) {
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <View style={styles.container}>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <View style={styles.header}>
         <Text style={styles.headerLabel}>
           PHOTOGRAPHY, REIMAGINED.
         </Text>
 
-        <Text style={styles.headerNumber}>001</Text>
+        <TouchableOpacity
+          style={styles.profileButton}
+          onPress={onOpenProfile}
+          activeOpacity={0.7}
+          accessibilityLabel="Abrir perfil"
+        >
+          <MaterialCommunityIcons
+            name="account-circle-outline"
+            size={35}
+            color={colors.ink}
+          />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
@@ -47,14 +63,6 @@ export default function HomeScreen({ onStart, onOpenGallery }) {
         >
           <Text style={styles.buttonText}>COMEÇAR</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.galleryButton}
-          activeOpacity={0.7}
-          onPress={onOpenGallery}
-        >
-          <Text style={styles.galleryButtonText}>MINHA GALERIA</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.footer}>
@@ -66,159 +74,149 @@ export default function HomeScreen({ onStart, onOpenGallery }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bone,
-    paddingHorizontal: 28,
-    paddingTop: 65,
-    paddingBottom: 35,
-  },
+function createStyles(colors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bone,
+      paddingHorizontal: 28,
+      paddingTop: 65,
+      paddingBottom: 35,
+    },
 
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
 
-  headerLabel: {
-    fontFamily: 'GeistMono',
-    fontSize: 9,
-    letterSpacing: 1.5,
-    color: COLORS.stone,
-  },
+    headerLabel: {
+      fontFamily: 'GeistMono',
+      fontSize: 9,
+      letterSpacing: 1.5,
+      color: colors.stone,
+    },
 
-  headerNumber: {
-    fontFamily: 'GeistMono',
-    fontSize: 10,
-    color: COLORS.stone,
-  },
+    profileButton: {
+      width: 38,
+      height: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: -15,
-  },
+    content: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: -15,
+    },
 
-  symbolContainer: {
-    width: 130,
-    height: 95,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 22,
-  },
+    symbolContainer: {
+      width: 130,
+      height: 95,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 22,
+    },
 
-  circleLeft: {
-    position: 'absolute',
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    borderWidth: 2.5,
-    borderColor: COLORS.ink,
-    left: 10,
-  },
+    circleLeft: {
+      position: 'absolute',
+      width: 78,
+      height: 78,
+      borderRadius: 39,
+      borderWidth: 2.5,
+      borderColor: colors.ink,
+      left: 10,
+    },
 
-  circleRight: {
-    position: 'absolute',
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    borderWidth: 2.5,
-    borderColor: COLORS.ink,
-    right: 10,
-  },
+    circleRight: {
+      position: 'absolute',
+      width: 78,
+      height: 78,
+      borderRadius: 39,
+      borderWidth: 2.5,
+      borderColor: colors.ink,
+      right: 10,
+    },
 
-  intersection: {
-    position: 'absolute',
-    width: 27,
-    height: 27,
-    borderRadius: 14,
-    backgroundColor: COLORS.blue,
-    borderWidth: 2,
-    borderColor: COLORS.bone,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+    intersection: {
+      position: 'absolute',
+      width: 27,
+      height: 27,
+      borderRadius: 14,
+      backgroundColor: colors.blue,
+      borderWidth: 2,
+      borderColor: colors.bone,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
 
-  lensCenter: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: COLORS.bone,
-    backgroundColor: COLORS.blue,
-  },
+    lensCenter: {
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: colors.bone,
+      backgroundColor: colors.blue,
+    },
 
-  logo: {
-    fontFamily: 'System',
-    fontSize: 49,
-    letterSpacing: 9,
-    color: COLORS.ink,
-  },
+    logo: {
+      fontFamily: 'System',
+      fontSize: 49,
+      letterSpacing: 9,
+      color: colors.ink,
+    },
 
-  subtitle: {
-    fontFamily: 'GeistMono',
-    fontSize: 9,
-    letterSpacing: 2,
-    color: COLORS.stone,
-    marginTop: 5,
-  },
+    subtitle: {
+      fontFamily: 'GeistMono',
+      fontSize: 9,
+      letterSpacing: 2,
+      color: colors.stone,
+      marginTop: 5,
+    },
 
-  separator: {
-    width: 32,
-    height: 1,
-    backgroundColor: COLORS.sand,
-    marginTop: 35,
-    marginBottom: 25,
-  },
+    separator: {
+      width: 32,
+      height: 1,
+      backgroundColor: colors.sand,
+      marginTop: 35,
+      marginBottom: 25,
+    },
 
-  description: {
-    fontFamily: 'Geist',
-    fontSize: 15,
-    lineHeight: 25,
-    textAlign: 'center',
-    color: COLORS.stone,
-  },
+    description: {
+      fontFamily: 'Geist',
+      fontSize: 15,
+      lineHeight: 25,
+      textAlign: 'center',
+      color: colors.stone,
+    },
 
-  button: {
-    width: 190,
-    height: 48,
-    backgroundColor: COLORS.ink,
-    borderRadius: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 45,
-  },
+    button: {
+      width: 190,
+      height: 48,
+      backgroundColor: colors.ink,
+      borderRadius: 40,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: 45,
+    },
 
-  buttonText: {
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
-    letterSpacing: 2,
-    color: COLORS.bone,
-  },
+    buttonText: {
+      fontFamily: 'GeistMedium',
+      fontSize: 10,
+      letterSpacing: 2,
+      color: colors.bone,
+    },
 
-  galleryButton: {
-    marginTop: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
+    footer: {
+      alignItems: 'center',
+    },
 
-  galleryButtonText: {
-    fontFamily: 'GeistMedium',
-    fontSize: 10,
-    letterSpacing: 1.8,
-    color: COLORS.stone,
-  },
-
-  footer: {
-    alignItems: 'center',
-  },
-
-  footerText: {
-    fontFamily: 'GeistMono',
-    fontSize: 9,
-    letterSpacing: 1.5,
-    color: COLORS.stone,
-  },
-});
+    footerText: {
+      fontFamily: 'GeistMono',
+      fontSize: 9,
+      letterSpacing: 1.5,
+      color: colors.stone,
+    },
+  });
+}

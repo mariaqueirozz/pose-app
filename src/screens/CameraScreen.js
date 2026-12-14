@@ -12,6 +12,7 @@ import {
   Alert,
   ActivityIndicator,
   useWindowDimensions,
+  Platform,
 } from 'react-native';
 
 import Slider from '@react-native-community/slider';
@@ -93,11 +94,16 @@ const footerOnRight =
   const [permission, requestPermission] = useCameraPermissions();
 
   const [facing, setFacing] = useState('back');
+
+    // ---------- ZOOM E LENTES DA CÂMERA ----------
+  const [availableLenses, setAvailableLenses] = useState([]);
+  const [selectedLens, setSelectedLens] = useState(null);
+  const [cameraZoom, setCameraZoom] = useState(0);
+  const [zoomOption, setZoomOption] = useState('1x');
   const [cameraReady, setCameraReady] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
 
   const [currentReference, setCurrentReference] = useState(referenceImage);
-handleTakePicture
   const [editing, setEditing] = useState(false);
   const [opacity, setOpacity] = useState(0.40);
   const [zoomValue, setZoomValue] = useState(1);
@@ -293,6 +299,21 @@ handleTakePicture
   };
 
   const ratio = formats[cameraFormat];
+  const hasUltraWideLens =
+    Platform.OS === 'ios' &&
+    availableLenses.some(
+        (lens) =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+    );
+
+  const hasTelephotoLens =
+    Platform.OS === 'ios' &&
+    availableLenses.some(
+        (lens) =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInTelephotoCamera'
+    );
 
   // Área reservada para a referência.
   // Fixa: é a mesma dentro e fora do modo de edição.
@@ -442,6 +463,119 @@ handleTakePicture
     );
   }
 
+  async function handleCameraReady() {
+    console.log('ENTROU NA FUNÇÃO DA CÂMERA');
+    setCameraReady(true);
+
+  if (Platform.OS !== 'ios' || facing !== 'back') return;
+
+  try {
+    const lenses = await cameraRef.current?.getAvailableLensesAsync();
+
+    console.log('LENTES DO IPHONE:', lenses);
+
+    setAvailableLenses(lenses || []);
+
+    const ultraWide = lenses?.find(
+      lens =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+    );
+
+    if (ultraWide) {
+      setSelectedLens(ultraWide.deviceType);
+    }
+  } catch (error) {
+    console.log('Erro ao detectar lentes:', error);
+  }
+}
+
+
+  function handleAvailableLensesChanged(event) {
+    if (Platform.OS !== 'ios') return;
+
+    const lenses = event?.lenses || [];
+    console.log('LENTES DETECTADAS:', JSON.stringify(lenses, null, 2));
+
+    setAvailableLenses(lenses);
+
+    const mainLens = lenses.find(
+        (lens) =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInWideAngleCamera'
+    );
+
+    const ultraWideLens = lenses.find(
+        (lens) =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+    );
+
+    const telephotoLens = lenses.find(
+        (lens) =>
+        lens.deviceType ===
+        'AVCaptureDeviceTypeBuiltInTelephotoCamera'
+    );
+
+    if (mainLens) {
+        setSelectedLens(mainLens.deviceType);
+    }
+
+    console.log('Lentes disponíveis:', {
+        principal: !!mainLens,
+        ultraWide: !!ultraWideLens,
+        teleobjetiva: !!telephotoLens,
+    });
+    }
+
+    function handleSelectZoom(option) {
+        setZoomOption(option);
+
+        if (Platform.OS === 'ios') {
+            const ultraWide = availableLenses.find(
+            (lens) =>
+                lens.deviceType ===
+                'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+            );
+
+            const mainLens = availableLenses.find(
+            (lens) =>
+                lens.deviceType ===
+                'AVCaptureDeviceTypeBuiltInWideAngleCamera'
+            );
+
+            const telephoto = availableLenses.find(
+            (lens) =>
+                lens.deviceType ===
+                'AVCaptureDeviceTypeBuiltInTelephotoCamera'
+            );
+
+            if (option === '0.5x' && ultraWide) {
+            setSelectedLens(ultraWide.deviceType);
+            setCameraZoom(0);
+            return;
+            }
+
+            if (option === '1x' && mainLens) {
+            setSelectedLens(mainLens.deviceType);
+            setCameraZoom(0);
+            return;
+            }
+
+            if (option === '2x' && telephoto) {
+            setSelectedLens(telephoto.deviceType);
+            setCameraZoom(0);
+            return;
+            }
+
+            // Sem lente física correspondente: usa zoom digital.
+            setSelectedLens(mainLens?.deviceType || null);
+        }
+
+        // Zoom digital: o Expo usa uma escala normalizada de 0 a 1.
+        setCameraZoom(option === '1x' ? 0 : 0.15);
+    }
+
   if (!permission) {
     return <View style={styles.container} />;
   }
@@ -481,10 +615,17 @@ handleTakePicture
         ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing={facing}
+        selectedLens={
+            Platform.OS === 'ios' && facing === 'back'
+            ? selectedLens
+            : undefined
+        }
+        zoom={cameraZoom}
         flash={facing === 'back' ? flashMode : 'off'}
         active={true}
         responsiveOrientationWhenOrientationLocked
-        onCameraReady={() => setCameraReady(true)}
+        onAvailableLensesChanged={handleAvailableLensesChanged}
+        onCameraReady={handleCameraReady}
         onMountError={(event) => {
           console.error('Erro na câmera:', event.message);
           setCameraReady(false);
@@ -578,7 +719,9 @@ handleTakePicture
           </View>
         </TouchableOpacity>
 
-        <Text style={styles.headerText}>POSEL</Text>
+        <Text style={[styles.headerText, styles.headerTitle]}>
+        POSEL
+        </Text>
 
         {editing ? (
           <TouchableOpacity
@@ -690,6 +833,65 @@ handleTakePicture
           </Text>
         </View>
       )}
+
+    {/* SELETOR DE ZOOM DA CÂMERA TRASEIRA */}
+        {!editing && facing === 'back' && (
+        <View style={styles.zoomSelector}>
+            {(
+            <TouchableOpacity
+                style={[
+                styles.zoomButton,
+                zoomOption === '0.5x' && styles.zoomButtonSelected,
+                ]}
+                onPress={() => handleSelectZoom('0.5x')}
+            >
+                <Text
+                style={[
+                    styles.zoomText,
+                    zoomOption === '0.5x' && styles.zoomTextSelected,
+                ]}
+                >
+                0.5x
+                </Text>
+            </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+            style={[
+                styles.zoomButton,
+                zoomOption === '1x' && styles.zoomButtonSelected,
+            ]}
+            onPress={() => handleSelectZoom('1x')}
+            >
+            <Text
+                style={[
+                styles.zoomText,
+                zoomOption === '1x' && styles.zoomTextSelected,
+                ]}
+            >
+                1x
+            </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+            style={[
+                styles.zoomButton,
+                zoomOption === '2x' && styles.zoomButtonSelected,
+            ]}
+            onPress={() => handleSelectZoom('2x')}
+            >
+            <Text
+                style={[
+                styles.zoomText,
+                zoomOption === '2x' && styles.zoomTextSelected,
+                ]}
+            >
+                2x
+            </Text>
+            </TouchableOpacity>
+        </View>
+        )}
+
 
     {/* CONTAGEM REGRESSIVA DO TEMPORIZADOR */}
     {countdown !== null && (
@@ -846,29 +1048,39 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
 
-  header: {
+    header: {
     position: 'absolute',
-    top: 48,
+    top: 68,
     left: 22,
     right: 22,
     zIndex: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
+    minHeight: 48,
+    },
 
-  headerLandscape: {
-    top: 18,
+    headerLandscape: {
+    top: 28,
     left: 22,
     right: 120,
-  },
+    minHeight: 48,
+    },
 
-  headerText: {
+    headerText: {
     color: '#FFFFFF',
     fontFamily: 'GeistMono',
-    fontSize: 10,
-    letterSpacing: 1.5,
-  },
+    fontSize: 12,
+    letterSpacing: 1.7,
+    },
+
+    headerTitle: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        textAlign: 'center',
+        zIndex: -1,
+    },
 
   editButton: {
     paddingHorizontal: 12,
@@ -1135,7 +1347,11 @@ const styles = StyleSheet.create({
     headerBack: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
+    minWidth: 105,
+    minHeight: 48,
+    paddingHorizontal: 8,
+    justifyContent: 'flex-start',
     },
 
     headerSpacer: {
@@ -1232,5 +1448,42 @@ const styles = StyleSheet.create({
   permissionBack: {
     color: COLORS.ink,
     marginTop: 25,
+  },
+
+    zoomSelector: {
+    position: 'absolute',
+    bottom: 205,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    zIndex: 8,
+  },
+
+  zoomButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+
+  zoomButtonSelected: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderColor: '#FFFFFF',
+  },
+
+  zoomText: {
+    color: '#FFFFFF',
+    fontFamily: 'GeistMedium',
+    fontSize: 12,
+  },
+
+  zoomTextSelected: {
+    color: '#000000',
   },
 });
