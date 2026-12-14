@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import {
   View,
@@ -341,6 +342,20 @@ async function loadPhonePhotos() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* BOTÃO PARA VOLTAR DIRETO À CÂMERA */}
+      <TouchableOpacity
+        style={styles.cameraFab}
+        onPress={onBack}
+        activeOpacity={0.8}
+        accessibilityLabel="Abrir câmera"
+      >
+        <MaterialCommunityIcons
+          name="camera-outline"
+          size={28}
+          color={COLORS.bone}
+        />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -351,6 +366,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bone,
     paddingHorizontal: 24,
     paddingTop: 60,
+  },
+
+    cameraFab: {
+    position: 'absolute',
+    bottom: 32,
+    right: 24,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
 
   header: {

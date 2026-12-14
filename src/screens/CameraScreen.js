@@ -2,6 +2,7 @@
 import { useRef, useState, useEffect } from 'react';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
+
 import {
   View,
   Text,
@@ -31,11 +32,13 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { StatusBar } from 'expo-status-bar';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
 import {
   addPhoto,
   getAutoSaveSetting,
+  getPhotos,
 } from '../storage/database';
 
 import {
@@ -94,13 +97,140 @@ const footerOnRight =
   const [isCapturing, setIsCapturing] = useState(false);
 
   const [currentReference, setCurrentReference] = useState(referenceImage);
-
+handleTakePicture
   const [editing, setEditing] = useState(false);
   const [opacity, setOpacity] = useState(0.40);
   const [zoomValue, setZoomValue] = useState(1);
 
   const [cameraFormat, setCameraFormat] = useState('fourThree');
   const [flashMode, setFlashMode] = useState('off');
+
+    // ---------- TEMPORIZADOR ----------
+  const [timerSeconds, setTimerSeconds] = useState(0); // 0 = desativado
+  const [countdown, setCountdown] = useState(null); // null = sem contagem
+  const countdownRef = useRef(null);
+  const takePictureRef = useRef(null);
+
+  // ---------- MINIATURA DA ÚLTIMA FOTO ----------
+  const [lastPhotoUri, setLastPhotoUri] = useState(null);
+
+  // Mantém sempre a versão mais recente da função de captura
+  useEffect(() => {
+    takePictureRef.current = handleTakePicture;
+  });
+
+  // Carrega a última foto salva (mesmo banco usado pela galeria)
+  useEffect(() => {
+    let active = true;
+
+    async function loadLastPhoto() {
+      try {
+        const photos = await getPhotos();
+
+        if (active && photos.length > 0) {
+          setLastPhotoUri(photos[0].uri);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar a última foto:', error);
+      }
+    }
+
+    loadLastPhoto();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Limpa a contagem se sair da tela
+  useEffect(() => {
+    return () => {
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+      }
+    };
+  }, []);
+
+  function clearCountdown() {
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
+
+    setCountdown(null);
+  }
+
+  function handleTimer() {
+    if (countdown !== null) return;
+
+    setTimerSeconds((current) => {
+      if (current === 0) return 3;
+      if (current === 3) return 5;
+      if (current === 5) return 10;
+      return 0;
+    });
+  }
+
+  function handleShutterPress() {
+    // Tocar durante a contagem cancela
+    if (countdown !== null) {
+      clearCountdown();
+      return;
+    }
+
+    if (timerSeconds === 0) {
+      handleTakePicture();
+      return;
+    }
+
+    let remaining = timerSeconds;
+    setCountdown(remaining);
+
+    countdownRef.current = setInterval(() => {
+      remaining -= 1;
+
+      if (remaining <= 0) {
+        clearCountdown();
+        takePictureRef.current?.();
+      } else {
+        setCountdown(remaining);
+      }
+    }, 1000);
+  }
+
+  const flashIconName = {
+    off: 'flash-off',
+    auto: 'flash-auto',
+    on: 'flash',
+  };
+
+    // ---------- FORMATO (4:3 → 16:9 → 1:1), usa o estado que já existe ----------
+  const formatLabel = {
+    fourThree: '4:3',
+    sixteenNine: '16:9',
+    square: '1:1',
+  };
+
+  function handleCycleFormat() {
+    setCameraFormat((current) => {
+      if (current === 'fourThree') return 'sixteenNine';
+      if (current === 'sixteenNine') return 'square';
+      return 'fourThree';
+    });
+  }
+
+  // ---------- INTERFACE FIXA EM RETRATO ----------
+  // Os controles ficam sempre na parte de baixo do celular,
+  // e a foto segue a orientação do aparelho.
+  useEffect(() => {
+    ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.PORTRAIT_UP
+    ).catch(() => {});
+
+    return () => {
+      ScreenOrientation.unlockAsync().catch(() => {});
+    };
+  }, []);
 
   // Posição e tamanho da referência
   const translateX = useSharedValue(0);
@@ -164,20 +294,11 @@ const footerOnRight =
 
   const ratio = formats[cameraFormat];
 
-  // Área disponível para a referência
-    const area = isLandscape
-    ? {
-        left: editing ? 285 : 125,
-        right: footerOnRight ? 125 : 16,
-        top: 75,
-        bottom: 20,
-        }
-    : {
-        left: 16,
-        right: 16,
-        top: 95,
-        bottom: editing ? 275 : 150,
-        };
+  // Área reservada para a referência.
+  // Fixa: é a mesma dentro e fora do modo de edição.
+  const area = isLandscape
+    ? { left: 285, right: 16, top: 62, bottom: 140 }
+    : { left: 16, right: 16, top: 95, bottom: 275 };
 
   const availableWidth = Math.max(
     100,
@@ -204,6 +325,7 @@ const footerOnRight =
 
   // Edição
   function handleToggleEditing() {
+    clearCountdown();
     setEditing((current) => !current);
   }
 
@@ -280,6 +402,7 @@ const footerOnRight =
       const internalUri = await savePhotoLocally(photo.uri);
 
       await addPhoto(internalUri);
+      setLastPhotoUri(internalUri);
 
       const autoSave = await getAutoSaveSetting();
 
@@ -289,22 +412,12 @@ const footerOnRight =
 
         if (permissionResult.granted) {
           await MediaLibrary.saveToLibraryAsync(internalUri);
-
-          Alert.alert(
-            'Foto salva!',
-            'Sua fotografia está na POSEL e também na galeria do celular.'
-          );
         } else {
           Alert.alert(
             'Foto guardada na POSEL',
             'Não foi possível exportar a foto para a galeria do celular. Verifique a permissão.'
           );
         }
-      } else {
-        Alert.alert(
-          'Foto salva!',
-          'Sua fotografia está guardada na galeria da POSEL.'
-        );
       }
     } catch (error) {
       console.error('Erro ao fotografar:', error);
@@ -320,7 +433,7 @@ const footerOnRight =
 
   // Alternar câmera
   function handleFlipCamera() {
-    if (isCapturing) return;
+    if (isCapturing || countdown !== null) return;
 
     setCameraReady(false);
 
@@ -370,6 +483,7 @@ const footerOnRight =
         facing={facing}
         flash={facing === 'back' ? flashMode : 'off'}
         active={true}
+        responsiveOrientationWhenOrientationLocked
         onCameraReady={() => setCameraReady(true)}
         onMountError={(event) => {
           console.error('Erro na câmera:', event.message);
@@ -454,40 +568,29 @@ const footerOnRight =
         ]}
       >
         <TouchableOpacity onPress={onBack}>
-          <Text style={styles.headerText}>← VOLTAR</Text>
+          <View style={styles.headerBack}>
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={18}
+              color="#FFFFFF"
+            />
+            <Text style={styles.headerText}>VOLTAR</Text>
+          </View>
         </TouchableOpacity>
 
         <Text style={styles.headerText}>POSEL</Text>
 
-        <TouchableOpacity
-          style={[
-            styles.editButton,
-            editing && styles.editButtonActive,
-          ]}
-          onPress={handleToggleEditing}
-        >
-          <Text style={styles.editButtonText}>
-            {editing ? 'FECHAR EDIÇÃO' : 'EDITAR REFERÊNCIA'}
-          </Text>
-        </TouchableOpacity>
+        {editing ? (
+          <TouchableOpacity
+            style={[styles.editButton, styles.editButtonActive]}
+            onPress={handleToggleEditing}
+          >
+            <Text style={styles.editButtonText}>FECHAR EDIÇÃO</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
       </View>
-
-      {/* FLASH NO TOPO */}
-      <TouchableOpacity
-        style={[
-          styles.flashButton,
-          isLandscape && styles.flashButtonLandscape,
-        ]}
-        onPress={handleFlash}
-      >
-        <Text style={styles.flashIcon}>
-          {flashMode === 'off' ? 'ϟ̸' : 'ϟ'}
-        </Text>
-
-        <Text style={styles.flashLabel}>
-          {flashLabel[flashMode]}
-        </Text>
-      </TouchableOpacity>
 
       {/* PAINEL DE EDIÇÃO */}
       {editing && (
@@ -588,64 +691,123 @@ const footerOnRight =
         </View>
       )}
 
+    {/* CONTAGEM REGRESSIVA DO TEMPORIZADOR */}
+    {countdown !== null && (
+      <View pointerEvents="none" style={styles.countdownOverlay}>
+        <Text style={styles.countdownText}>{countdown}</Text>
+      </View>
+    )}
+
     {/* CONTROLES INFERIORES */}
     {!editing && (
-    <View style={styles.footer}>
+      <View style={styles.footer}>
 
-        {/* ATALHOS ACIMA DO BOTÃO */}
-        <View style={styles.footerShortcuts}>
-        <TouchableOpacity
-            style={styles.footerButton}
+        {/* FILEIRA DE FERRAMENTAS */}
+        <View style={styles.toolsRow}>
+          <TouchableOpacity
+            style={styles.toolButton}
             onPress={handleChooseReference}
-        >
-            <Text style={styles.sideIcon}>▧</Text>
-            <Text style={styles.sideLabel}>FOTO</Text>
-        </TouchableOpacity>
+            accessibilityLabel="Trocar foto de referência"
+          >
+            <MaterialCommunityIcons name="image-plus" size={27} color="#FFFFFF" />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-            style={styles.footerButton}
+          <TouchableOpacity
+            style={styles.toolButton}
+            onPress={handleToggleEditing}
+            accessibilityLabel="Ajustar referência"
+          >
+            <MaterialCommunityIcons name="layers-outline" size={27} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.toolButton}
+            onPress={handleTimer}
+            accessibilityLabel="Temporizador"
+          >
+            {timerSeconds > 0 ? (
+              <Text style={styles.timerValue}>{timerSeconds}s</Text>
+            ) : (
+              <MaterialCommunityIcons name="timer-outline" size={27} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.toolButton}
             onPress={handleFlash}
-        >
-            <Text style={styles.sideIcon}>ϟ</Text>
-            <Text style={styles.sideLabel}>FLASH</Text>
-        </TouchableOpacity>
+            accessibilityLabel="Flash"
+          >
+            <MaterialCommunityIcons
+              name={facing === 'front' ? 'flash-off' : flashIconName[flashMode]}
+              size={27}
+              color={
+                facing === 'back' && flashMode !== 'off'
+                  ? COLORS.blue
+                  : '#FFFFFF'
+              }
+            />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-            style={styles.footerButton}
-            onPress={onOpenGallery}
-        >
-            <Text style={styles.sideIcon}>▣</Text>
-            <Text style={styles.sideLabel}>GALERIA</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.toolButton}
+            onPress={handleFlipCamera}
+            accessibilityLabel="Inverter câmera"
+          >
+            <MaterialCommunityIcons name="camera-flip-outline" size={27} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
 
-        {/* BOTÃO CENTRALIZADO */}
-        <TouchableOpacity
-        style={[
-            styles.shutterOuter,
-            (!cameraReady || isCapturing) && styles.disabled,
-        ]}
-        onPress={handleTakePicture}
-        disabled={!cameraReady || isCapturing}
-        activeOpacity={0.7}
-        >
-        {isCapturing ? (
-            <ActivityIndicator color={COLORS.ink} />
-        ) : (
-            <View style={styles.shutterInner} />
-        )}
-        </TouchableOpacity>
+        {/* LINHA PRINCIPAL: MINIATURA · DISPARO · FORMATO */}
+        <View style={styles.controlsRow}>
+          <View style={[styles.controlsSide, styles.controlsSideLeft]}>
+            <TouchableOpacity
+              style={styles.thumbButton}
+              onPress={onOpenGallery}
+              accessibilityLabel="Abrir galeria"
+            >
+              {lastPhotoUri ? (
+                <Image
+                  source={{ uri: lastPhotoUri }}
+                  style={styles.thumbImage}
+                  onError={() => setLastPhotoUri(null)}
+                />
+              ) : (
+                <MaterialCommunityIcons name="image-outline" size={24} color="#FFFFFF" />
+              )}
+            </TouchableOpacity>
+          </View>
 
-        {/* INVERTER À DIREITA */}
-        <TouchableOpacity
-        style={styles.flipButton}
-        onPress={handleFlipCamera}
-        >
-        <Text style={styles.sideIcon}>⇄</Text>
-        <Text style={styles.sideLabel}>INVERTER</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.shutterOuter,
+              (!cameraReady || isCapturing) && styles.disabled,
+            ]}
+            onPress={handleShutterPress}
+            disabled={!cameraReady || isCapturing}
+            activeOpacity={0.7}
+            accessibilityLabel="Tirar foto"
+          >
+            {isCapturing ? (
+              <ActivityIndicator color={COLORS.ink} />
+            ) : countdown !== null ? (
+              <View style={styles.shutterCancel} />
+            ) : (
+              <View style={styles.shutterInner} />
+            )}
+          </TouchableOpacity>
 
-    </View>
+          <View style={[styles.controlsSide, styles.controlsSideRight]}>
+            <TouchableOpacity
+              style={styles.formatChip}
+              onPress={handleCycleFormat}
+              accessibilityLabel="Formato da câmera"
+            >
+              <Text style={styles.formatChipText}>{formatLabel[cameraFormat]}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+      </View>
     )}
     </View>
   );
@@ -881,62 +1043,118 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 175,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    height: 184,
+    backgroundColor: '#000000',
     zIndex: 10,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 18,
+    justifyContent: 'center',
+    gap: 22,
+    paddingBottom: 8,
     },
 
-    footerShortcuts: {
-    position: 'absolute',
-    top: 15,
-    left: 0,
-    right: 0,
+    toolsRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-around',
     alignItems: 'center',
-    gap: 38,
+    paddingHorizontal: 12,
     },
 
-    footerButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    minWidth: 48,
-    },
-
-    flipButton: {
-    position: 'absolute',
-    right: 22,
-    bottom: 35,
-    width: 65,
+    toolButton: {
+    width: 52,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
     },
 
-    footerLandscape: {
-    top: 0,
-    bottom: 0,
-    width: 112,
-    height: undefined,
-    paddingHorizontal: 0,
-    paddingVertical: 24,
-    flexDirection: 'column',
-    justifyContent: 'space-evenly',
+    timerValue: {
+    color: COLORS.blue,
+    fontFamily: 'GeistMedium',
+    fontSize: 16,
+    },
+
+    controlsRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 28,
     },
 
-    footerRight: {
-    left: undefined,
-    right: 0,
+    controlsSide: {
+    width: 64,
+    height: 64,
+    justifyContent: 'center',
     },
 
-    footerLeft: {
-    left: 0,
-    right: undefined,
+    controlsSideLeft: {
+    alignItems: 'flex-start',
+    },
+
+    controlsSideRight: {
+    alignItems: 'flex-end',
+    },
+
+    thumbButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    thumbImage: {
+    width: '100%',
+    height: '100%',
+    },
+
+    formatChip: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    formatChipText: {
+    color: '#FFFFFF',
+    fontFamily: 'GeistMono',
+    fontSize: 12,
+    },
+
+    shutterCancel: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    backgroundColor: COLORS.blue,
+    },
+
+    headerBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    },
+
+    headerSpacer: {
+    width: 56,
+    },
+
+    countdownOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    countdownText: {
+    color: '#FFFFFF',
+    fontFamily: 'InstrumentSerif',
+    fontSize: 140,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 14,
     },
 
   sideButton: {
