@@ -38,8 +38,16 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BRAND, COLORS } from '../theme/colors';
 import PoseLogo from '../components/PoseLogo';
 import CameraIcon from '../components/CameraIcon';
+import CameraEditor from '../components/CameraEditor';
+import LiveFilter from '../components/LiveFilter';
+import { LIVE_FILTER_AVAILABLE } from '../camera/lookShader';
 import { CAMERAS, getCamera, temperatureColor } from '../camera/cameras';
 import { applyCamera } from '../camera/photoFilter';
+import {
+  deleteCustomCamera,
+  loadCustomCameras,
+  saveCustomCamera,
+} from '../camera/customCameras';
 
 import {
   addPhoto,
@@ -73,8 +81,86 @@ const [cameraPickerOpen, setCameraPickerOpen] = useState(false);
 const [temperature, setTemperature] = useState(0); // -1 = frio, 1 = quente
 const [temperatureOpen, setTemperatureOpen] = useState(false);
 
-const activeCamera = getCamera(selectedCamera);
+// ---------- EXPOSIÇÃO (SOLZINHO) ----------
+const [exposure, setExposure] = useState(0); // -1 = escuro, 1 = claro
+const [exposureOpen, setExposureOpen] = useState(false);
+
+// Câmeras criadas pela pessoa
+const [customCameras, setCustomCameras] = useState([]);
+const [editorOpen, setEditorOpen] = useState(false);
+const [cameraToEdit, setCameraToEdit] = useState(null); // null = criar nova
+
+useEffect(() => {
+  loadCustomCameras()
+    .then(setCustomCameras)
+    .catch((error) => {
+      console.log('Erro ao carregar suas câmeras:', error);
+    });
+}, []);
+
+function openCameraEditor(camera) {
+  if (isCapturing || countdown !== null) return;
+
+  setMenuOpen(false);
+  setCameraToEdit(camera);
+  setEditorOpen(true);
+}
+
+function handleCameraPress(camera) {
+  // Tocar de novo em uma câmera criada abre a edição
+  if (camera.custom && camera.id === selectedCamera) {
+    openCameraEditor(camera);
+    return;
+  }
+
+  setSelectedCamera(camera.id);
+}
+
+async function handleSaveCamera(data) {
+  const result = await saveCustomCamera(customCameras, data);
+
+  setCustomCameras(result.cameras);
+  setSelectedCamera(result.camera.id);
+  setEditorOpen(false);
+}
+
+async function handleDeleteCamera(id) {
+  const cameras = await deleteCustomCamera(customCameras, id);
+
+  setCustomCameras(cameras);
+  setSelectedCamera('original');
+  setEditorOpen(false);
+}
+
+const activeCamera = getCamera(selectedCamera, customCameras);
 const temperatureLayer = temperatureColor(temperature);
+
+// Soma a exposição do solzinho com o visual da câmera escolhida
+const activeLook = {
+  ...activeCamera.look,
+  exposure: Math.max(
+    -1.5,
+    Math.min(1.5, activeCamera.look.exposure + exposure)
+  ),
+};
+
+// Usado só na prévia simples, sem filtro ao vivo
+const exposureLayer =
+  exposure === 0
+    ? null
+    : exposure > 0
+      ? `rgba(255,255,255,${(exposure * 0.35).toFixed(3)})`
+      : `rgba(0,0,0,${(-exposure * 0.55).toFixed(3)})`;
+
+// Filtro ao vivo no visor. Se der erro, volta para a prévia simples.
+const [liveFailed, setLiveFailed] = useState(false);
+const liveAvailable = LIVE_FILTER_AVAILABLE && !liveFailed;
+const hasFilter =
+  activeCamera.id !== 'original' ||
+  temperature !== 0 ||
+  temperatureOpen ||
+  exposure !== 0 ||
+  exposureOpen;
 
 useEffect(() => {
   Accelerometer.setUpdateInterval(300);
@@ -365,6 +451,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
     setMenuOpen(false);
     setCameraPickerOpen(false);
     setTemperatureOpen(false);
+    setExposureOpen(false);
     setEditing((current) => !current);
   }
 
@@ -443,7 +530,11 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
       try {
         finalUri = await applyCamera(
           photo.uri,
-          selectedCamera,
+          {
+            // Com exposição, até a Original precisa passar pelo ajuste
+            id: exposure === 0 ? activeCamera.id : 'com-exposicao',
+            look: activeLook,
+          },
           temperature
         );
       } catch (filterError) {
@@ -599,8 +690,28 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         }}
       />
 
-      {/* PRÉVIA DA CÂMERA E DA TEMPERATURA NO VISOR */}
-      {[activeCamera.preview, temperatureLayer].map((color, index) =>
+      {/* FILTRO AO VIVO NO VISOR */}
+      {liveAvailable && cameraReady && hasFilter && !editorOpen && (
+        <LiveFilter
+          key={`filtro-${facing}`}
+          cameraRef={cameraRef}
+          look={activeLook}
+          temperature={temperature}
+          mirror={facing === 'front'}
+          style={{
+            position: 'absolute',
+            top: frameTop,
+            left: frameLeft,
+            width: frameWidth,
+            height: frameHeight,
+            borderRadius: 24,
+          }}
+          onError={() => setLiveFailed(true)}
+        />
+      )}
+
+      {/* PRÉVIA SIMPLES, QUANDO NÃO HÁ FILTRO AO VIVO */}
+      {!liveAvailable && [activeCamera.preview, temperatureLayer, exposureLayer].map((color, index) =>
         color ? (
           <View
             key={index}
@@ -701,6 +812,16 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
             <View key={`h${pos}`} style={[styles.gridLine, { top: pos, left: 0, right: 0, height: 1 }]} />
           ))}
         </View>
+      )}
+
+      {/* TOCAR FORA FECHA O MENU DOS 3 PONTINHOS */}
+      {menuOpen && !editing && (
+        <TouchableOpacity
+          style={styles.menuBackdrop}
+          activeOpacity={1}
+          onPress={() => setMenuOpen(false)}
+          accessibilityLabel="Fechar menu"
+        />
       )}
 
       {/* BOTÃO DOS 3 PONTINHOS, DENTRO DO QUADRO */}
@@ -928,7 +1049,10 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
             bottom: height - frameTop - frameHeight + 14,
           },
         ]}
-        onPress={() => setTemperatureOpen((open) => !open)}
+        onPress={() => {
+          setExposureOpen(false);
+          setTemperatureOpen((open) => !open);
+        }}
         accessibilityLabel="Temperatura"
       >
         <MaterialCommunityIcons
@@ -981,6 +1105,72 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
       </View>
     )}
 
+    {/* BOTÃO DE EXPOSIÇÃO */}
+    {!editing && !cameraPickerOpen && (
+      <TouchableOpacity
+        style={[
+          styles.temperatureButton,
+          rotate,
+          (exposureOpen || exposure !== 0) && styles.zoomButtonSelected,
+          {
+            left: frameLeft + frameWidth - 56,
+            bottom: height - frameTop - frameHeight + 14,
+          },
+        ]}
+        onPress={() => {
+          setTemperatureOpen(false);
+          setExposureOpen((open) => !open);
+        }}
+        accessibilityLabel="Exposição"
+      >
+        <MaterialCommunityIcons
+          name="white-balance-sunny"
+          size={22}
+          color={exposureOpen || exposure !== 0 ? '#000000' : '#FFFFFF'}
+        />
+      </TouchableOpacity>
+    )}
+
+    {/* CONTROLE DE EXPOSIÇÃO */}
+    {!editing && !cameraPickerOpen && exposureOpen && (
+      <View
+        style={[
+          styles.temperaturePanel,
+          {
+            left: frameLeft + 14,
+            width: frameWidth - 28,
+            bottom: height - frameTop - frameHeight + 66,
+          },
+        ]}
+      >
+        <MaterialCommunityIcons name="brightness-4" size={18} color="#A9A7A2" />
+
+        <Slider
+          style={styles.temperatureSlider}
+          minimumValue={1}
+          maximumValue={201}
+          step={5}
+          value={Math.round(exposure * 100) + 101}
+          onValueChange={(value) => setExposure((value - 101) / 100)}
+          minimumTrackTintColor="#FFFFFF"
+          maximumTrackTintColor="#777777"
+          thumbTintColor="#FFFFFF"
+        />
+
+        <MaterialCommunityIcons name="white-balance-sunny" size={18} color="#FFFFFF" />
+
+        <TouchableOpacity
+          style={styles.temperatureReset}
+          onPress={() => setExposure(0)}
+          accessibilityLabel="Zerar exposição"
+        >
+          <Text style={styles.temperatureValue}>
+            {exposure > 0 ? '+' : ''}{Math.round(exposure * 100)}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    )}
+
     {/* ESCOLHA DE CÂMERA */}
     {!editing && cameraPickerOpen && (
       <View style={styles.cameraPicker}>
@@ -989,7 +1179,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.cameraPickerContent}
         >
-          {CAMERAS.map((camera) => {
+          {[...CAMERAS, ...customCameras].map((camera) => {
             const selected = camera.id === selectedCamera;
 
             return (
@@ -999,16 +1189,52 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
                   styles.cameraOption,
                   selected && styles.cameraOptionSelected,
                 ]}
-                onPress={() => setSelectedCamera(camera.id)}
+                onPress={() => handleCameraPress(camera)}
                 accessibilityLabel={`Câmera ${camera.name}`}
               >
                 <CameraIcon camera={camera} size={50} />
-                <Text style={styles.cameraName}>{camera.name}</Text>
+                <Text style={styles.cameraName} numberOfLines={1}>
+                  {camera.name}
+                </Text>
+
+                {camera.custom && selected && (
+                  <View style={styles.editBadge}>
+                    <MaterialCommunityIcons name="pencil" size={13} color="#000000" />
+                  </View>
+                )}
               </TouchableOpacity>
             );
           })}
+
+          {/* CRIAR UMA CÂMERA NOVA */}
+          <TouchableOpacity
+            style={styles.cameraOption}
+            onPress={() => openCameraEditor(null)}
+            accessibilityLabel="Criar câmera"
+          >
+            <View style={styles.createCamera}>
+              <MaterialCommunityIcons name="plus" size={26} color="#FFFFFF" />
+            </View>
+            <Text style={styles.cameraName}>Criar câmera</Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
+    )}
+
+    {/* CRIAR OU EDITAR CÂMERA */}
+    {editorOpen && (
+      <CameraEditor
+        camera={cameraToEdit}
+        suggestedName={`Minha ${customCameras.length + 1}`}
+        photoUri={lastPhotoUri}
+        liveAvailable={liveAvailable && cameraReady}
+        cameraRef={cameraRef}
+        mirror={facing === 'front'}
+        onLiveError={() => setLiveFailed(true)}
+        onCancel={() => setEditorOpen(false)}
+        onSave={handleSaveCamera}
+        onDelete={handleDeleteCamera}
+      />
     )}
 
     {/* CONTAGEM REGRESSIVA DO TEMPORIZADOR */}
@@ -1479,6 +1705,29 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(245,240,234,0.12)',
     },
 
+    editBadge: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: BRAND.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    createCamera: {
+    width: 60,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
     cameraName: {
     color: '#FFFFFF',
     fontFamily: 'GeistMedium',
@@ -1689,6 +1938,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 6,
   },
+  menuBackdrop: { ...StyleSheet.absoluteFill, zIndex: 11 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
   menuText: { color: '#FFFFFF', fontFamily: 'GeistMono', fontSize: 11 },
   grid: { position: 'absolute', zIndex: 2 },

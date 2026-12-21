@@ -14,7 +14,12 @@
 // preview é a cor mostrada por cima do visor antes da foto.
 // A ordem da lista é a mesma dos desenhos em assets/cameras.png.
 
-const NORMAL = {
+export const NORMAL = {
+  exposure: 0,
+  highlights: 0,
+  shadows: 0,
+  blackPoint: 0,
+  sharpness: 0,
   warmth: 0,
   tint: 0,
   contrast: 0,
@@ -134,8 +139,12 @@ export const CAMERAS = [
   },
 ];
 
-export function getCamera(id) {
-  return CAMERAS.find((camera) => camera.id === id) || CAMERAS[0];
+// customCameras são as câmeras criadas pela pessoa
+export function getCamera(id, customCameras = []) {
+  return (
+    [...CAMERAS, ...customCameras].find((camera) => camera.id === id) ||
+    CAMERAS[0]
+  );
 }
 
 // Cor da temperatura no visor. value vai de -1 (frio) a 1 (quente).

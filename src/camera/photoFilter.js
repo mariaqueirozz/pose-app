@@ -8,35 +8,34 @@ import {
 } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
 
-import { getCamera } from './cameras';
+import {
+  getLookValues,
+  LOOK_FUNCTION,
+  LOOK_UNIFORMS,
+} from './lookShader';
 
-// Muda só a cor de cada pixel, sem perder nitidez.
-// As curvas mantêm o branco e o preto no lugar, para nada estourar.
+// Muda só a cor de cada pixel, sem perder nitidez
 const COLOR_CODE = `
 uniform shader photo;
-uniform float3 gain;
-uniform float saturation;
-uniform float contrast;
-uniform float brightness;
-uniform float fade;
+${LOOK_UNIFORMS}
+uniform float reach;
+
+${LOOK_FUNCTION}
 
 half4 main(float2 position) {
-  float3 color = clamp(photo.eval(position).rgb, 0.0, 1.0);
+  float3 color = photo.eval(position).rgb;
+  float3 around = color;
 
-  color = pow(color, float3(1.0 / (1.0 + brightness)));
-  color = pow(color, 1.0 / gain);
+  if (sharpness > 0.0) {
+    around = (
+      photo.eval(position + float2(reach, 0.0)).rgb +
+      photo.eval(position - float2(reach, 0.0)).rgb +
+      photo.eval(position + float2(0.0, reach)).rgb +
+      photo.eval(position - float2(0.0, reach)).rgb
+    ) * 0.25;
+  }
 
-  float strongest = max(gain.r, max(gain.g, gain.b));
-  color *= mix(float3(1.0), gain / strongest, 0.55);
-
-  float light = dot(color, float3(0.2126, 0.7152, 0.0722));
-  color = clamp(mix(float3(light), color, saturation), 0.0, 1.0);
-
-  float3 curve = color * color * (3.0 - 2.0 * color);
-  color = mix(color, curve, contrast);
-  color = color * (1.0 - fade) + fade;
-
-  return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+  return half4(half3(applyLook(color, around)), 1.0);
 }
 `;
 
@@ -53,13 +52,7 @@ function getColorEffect() {
 }
 
 function createColorShader(image, look, temperature) {
-  const warmth = Math.max(-1.5, Math.min(1.5, look.warmth + temperature));
-
-  const gain = [
-    1 + 0.16 * warmth + 0.05 * look.tint,
-    1 + 0.02 * warmth - 0.07 * look.tint,
-    1 - 0.22 * warmth + 0.05 * look.tint,
-  ];
+  const values = getLookValues(look, temperature);
 
   const photo = image.makeShaderOptions(
     TileMode.Clamp,
@@ -70,11 +63,17 @@ function createColorShader(image, look, temperature) {
 
   return getColorEffect().makeShaderWithChildren(
     [
-      ...gain,
-      look.saturation,
-      look.contrast,
-      look.brightness,
-      look.fade,
+      ...values.gain,
+      values.saturation,
+      values.contrast,
+      values.brightness,
+      values.fade,
+      values.exposure,
+      values.highlights,
+      values.shadows,
+      values.blackPoint,
+      values.sharpness,
+      Math.max(1, Math.max(image.width(), image.height()) / 2400),
     ],
     [photo]
   );
@@ -156,11 +155,67 @@ export function drawLook(canvas, image, look, temperature) {
   }
 }
 
-// Aplica a câmera na foto e devolve o endereço da foto pronta
-export async function applyCamera(uri, cameraId, temperature = 0) {
-  if (cameraId === 'original' && temperature === 0) return uri;
+// Abre uma versão menor da foto, para a prévia ficar rápida
+export async function loadPreviewImage(uri) {
+  const data = await Skia.Data.fromURI(uri);
+  const image = Skia.Image.MakeImageFromEncoded(data);
 
-  const { look } = getCamera(cameraId);
+  if (!image) throw new Error('Não foi possível abrir a foto.');
+
+  const scale = Math.min(
+    1,
+    1200 / Math.max(image.width(), image.height())
+  );
+
+  const width = Math.round(image.width() * scale);
+  const height = Math.round(image.height() * scale);
+  const surface = Skia.Surface.MakeOffscreen(width, height);
+
+  if (!surface) throw new Error('Não foi possível preparar a prévia.');
+
+  surface
+    .getCanvas()
+    .drawImageRectOptions(
+      image,
+      Skia.XYWHRect(0, 0, image.width(), image.height()),
+      Skia.XYWHRect(0, 0, width, height),
+      FilterMode.Linear,
+      MipmapMode.Linear
+    );
+
+  surface.flush();
+
+  return surface.makeImageSnapshot().makeNonTextureImage();
+}
+
+// Desenha a prévia centralizada na área disponível
+export function createPreview(image, look, areaWidth, areaHeight) {
+  const scale = Math.min(
+    areaWidth / image.width(),
+    areaHeight / image.height()
+  );
+
+  const recorder = Skia.PictureRecorder();
+  const canvas = recorder.beginRecording(
+    Skia.XYWHRect(0, 0, areaWidth, areaHeight)
+  );
+
+  canvas.translate(
+    (areaWidth - image.width() * scale) / 2,
+    (areaHeight - image.height() * scale) / 2
+  );
+  canvas.scale(scale, scale);
+
+  drawLook(canvas, image, look, 0);
+
+  return recorder.finishRecordingAsPicture();
+}
+
+// Aplica a câmera na foto e devolve o endereço da foto pronta
+export async function applyCamera(uri, camera, temperature = 0) {
+  if (camera.id === 'original' && temperature === 0) return uri;
+
+  const { look } = camera;
 
   const data = await Skia.Data.fromURI(uri);
   const image = Skia.Image.MakeImageFromEncoded(data);
