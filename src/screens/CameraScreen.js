@@ -324,7 +324,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
   // Fixa: é a mesma dentro e fora do modo de edição.
   const area = isLandscape
     ? { left: 285, right: 16, top: 62, bottom: 140 }
-    : { left: 16, right: 16, top: 95, bottom: 275 };
+    : { left: 16, right: 16, top: 108, bottom: 200 };
 
   const availableWidth = Math.max(
     100,
@@ -550,7 +550,15 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
       <CameraView
         key={facing}
         ref={cameraRef}
-        style={StyleSheet.absoluteFill}
+        style={{
+          position: 'absolute',
+          top: frameTop,
+          left: frameLeft,
+          width: frameWidth,
+          height: frameHeight,
+          borderRadius: 24,
+          overflow: 'hidden',
+        }}
         facing={facing}
         selectedLens={
             Platform.OS === 'ios' && facing === 'back'
@@ -655,9 +663,20 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         </View>
       )}
 
+      {/* BOTÃO DOS 3 PONTINHOS, DENTRO DO QUADRO */}
+      {!editing && (
+        <TouchableOpacity
+          style={[styles.menuButton, { top: frameTop + 6, right: frameLeft + 8 }]}
+          onPress={() => setMenuOpen((open) => !open)}
+          accessibilityLabel="Mais opções"
+        >
+          <MaterialCommunityIcons name="dots-horizontal" size={28} color="#FFFFFF" style={rotate} />
+        </TouchableOpacity>
+      )}
+
       {/* MENU DOS 3 PONTINHOS */}
       {menuOpen && !editing && (
-        <View style={styles.menu}>
+        <View style={[styles.menu, { top: frameTop + 56, right: frameLeft + 12 }]}>
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowGrid((v) => !v)}>
             <MaterialCommunityIcons name={showGrid ? 'grid' : 'grid-off'} size={22} color="#FFFFFF" style={rotate} />
             <Text style={styles.menuText}>GRADE {showGrid ? 'LIGADA' : 'DESLIGADA'}</Text>
@@ -696,13 +715,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
             <Text style={styles.editButtonText}>FECHAR EDIÇÃO</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity
-            style={styles.menuButton}
-            onPress={() => setMenuOpen((open) => !open)}
-            accessibilityLabel="Mais opções"
-          >
-            <MaterialCommunityIcons name="dots-vertical" size={26} color="#FFFFFF" style={rotate} />
-          </TouchableOpacity>
+          <View style={styles.headerSpacer} />
         )}
       </View>
 
@@ -807,7 +820,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
 
     {/* SELETOR DE ZOOM DA CÂMERA TRASEIRA */}
         {!editing && facing === 'back' && (
-        <View style={styles.zoomSelector}>
+        <View style={[styles.zoomSelector, { bottom: height - frameTop - frameHeight + 14 }]}>
             {hasUltraWideLens && (
             <TouchableOpacity
                 style={[
@@ -993,9 +1006,10 @@ const styles = StyleSheet.create({
   },
 
   referenceContainer: {
+    borderRadius: 24,
     position: 'absolute',
     zIndex: 1,
-    overflow: 'visible',
+    overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1013,6 +1027,7 @@ const styles = StyleSheet.create({
   },
 
   frame: {
+    borderRadius: 24,
     position: 'absolute',
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.9)',
@@ -1021,7 +1036,7 @@ const styles = StyleSheet.create({
 
     header: {
     position: 'absolute',
-    top: 68,
+    top: 56,
     left: 22,
     right: 22,
     zIndex: 5,
@@ -1330,7 +1345,7 @@ const styles = StyleSheet.create({
     },
 
     countdownOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 9,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1458,7 +1473,7 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
 
-  menuButton: { width: 56, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  menuButton: { position: 'absolute', zIndex: 11, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   menu: {
     position: 'absolute',
     top: 120,

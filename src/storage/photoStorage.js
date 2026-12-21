@@ -19,7 +19,7 @@ export async function savePhotoLocally(sourceUri) {
   const destination = new File(photosDirectory, filename);
 
   const source = new File(sourceUri);
-  source.copy(destination);
+  await source.copy(destination);
 
   return destination.uri;
 }
@@ -28,6 +28,6 @@ export async function deleteLocalPhoto(uri) {
   const photoFile = new File(uri);
 
   if (photoFile.exists) {
-    photoFile.delete();
+    await photoFile.delete();
   }
 }
