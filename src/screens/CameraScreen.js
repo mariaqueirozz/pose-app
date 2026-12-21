@@ -680,6 +680,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         zoom={cameraZoom}
         flash={facing === 'back' ? flashMode : 'off'}
         active={true}
+        mirror={facing === 'front'}
         responsiveOrientationWhenOrientationLocked
         onAvailableLensesChanged={handleAvailableLensesChanged}
         onCameraReady={handleCameraReady}
