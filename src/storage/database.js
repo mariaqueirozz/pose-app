@@ -1,5 +1,6 @@
-
 import * as SQLite from 'expo-sqlite';
+
+import { resolvePhotoUri } from './photoStorage';
 
 let db;
 
@@ -34,9 +35,14 @@ export async function initDatabase() {
 export async function getPhotos() {
   const database = await initDatabase();
 
-  return database.getAllAsync(
+  const photos = await database.getAllAsync(
     'SELECT * FROM photos ORDER BY created_at DESC'
   );
+
+  return photos.map((photo) => ({
+    ...photo,
+    uri: resolvePhotoUri(photo.uri),
+  }));
 }
 
 export async function addPhoto(uri) {

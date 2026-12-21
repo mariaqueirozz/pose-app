@@ -7,15 +7,30 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.mariaqueirozz.pose",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.mariaqueirozz.pose",
       "adaptiveIcon": {
-        "backgroundColor": "#1B1B1B",
+        "backgroundColor": "#F5F0EA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -23,7 +38,51 @@
     "plugins": [
       "expo-font",
       "expo-sqlite",
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "A POSE usa a câmera para você tirar suas fotos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "A POSE acessa suas fotos para você escolher uma referência.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "A POSE acessa suas fotos para mostrar sua galeria dentro do app.",
+          "savePhotosPermission": "A POSE salva na sua galeria as fotos que você tira.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "A POSE usa o movimento do celular para girar os botões junto com a tela."
+        }
+      ]
+    ],
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "35946f26-febc-49a4-81f9-2eb4b92c15ce"
+      }
+    },
+    "owner": "maluqrozz",
+    "updates": {
+      "url": "https://u.expo.dev/35946f26-febc-49a4-81f9-2eb4b92c15ce"
+    }
   }
 }

@@ -23,6 +23,13 @@ export async function savePhotoLocally(sourceUri) {
   return destination.uri;
 }
 
+// O iPhone pode mudar o caminho da pasta quando o app atualiza.
+// Por isso, o endereço é montado de novo a partir do nome do arquivo.
+export function resolvePhotoUri(uri) {
+  const filename = uri.split('/').pop();
+  return new File(photosDirectory, filename).uri;
+}
+
 export async function deleteLocalPhoto(uri) {
   const photoFile = new File(uri);
 
