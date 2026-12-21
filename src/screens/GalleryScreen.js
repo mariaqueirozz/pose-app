@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -35,7 +34,7 @@ export default function GalleryScreen({ onBack }) {
       const savedPhotos = await getPhotos();
       setPhotos(savedPhotos);
     } catch (error) {
-      console.error('Erro ao carregar POSEL:', error);
+      console.error('Erro ao carregar POSE:', error);
       Alert.alert('Ops!', 'Não foi possível carregar suas fotos.');
     }
   }
@@ -212,7 +211,7 @@ export default function GalleryScreen({ onBack }) {
             <Text style={styles.viewerBack}>← VOLTAR</Text>
           </TouchableOpacity>
 
-          <Text style={styles.viewerNumber}>POSEL / FOTO</Text>
+          <Text style={styles.viewerNumber}>POSE / FOTO</Text>
         </View>
 
         <View style={styles.fullImageContainer}>
@@ -231,7 +230,7 @@ export default function GalleryScreen({ onBack }) {
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onAccent} />
               ) : (
                 <Text style={styles.actionButtonText}>
                   SALVAR NO CELULAR
@@ -307,14 +306,14 @@ export default function GalleryScreen({ onBack }) {
               activeTab === 'posel' && styles.activeTabText,
             ]}
           >
-            POSEL
+            POSE
           </Text>
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <ActivityIndicator
-          color={colors.blue}
+          color={colors.accent}
           style={styles.loader}
         />
       ) : currentPhotos.length === 0 ? (
@@ -327,7 +326,7 @@ export default function GalleryScreen({ onBack }) {
 
           <Text style={styles.emptyText}>
             {activeTab === 'posel'
-              ? 'Suas capturas feitas na POSEL aparecerão aqui.'
+              ? 'Suas capturas feitas na POSE aparecerão aqui.'
               : 'As fotos do seu celular aparecerão aqui.'}
           </Text>
         </View>
@@ -423,7 +422,7 @@ function createStyles(colors) {
       fontFamily: 'GeistMedium',
       fontSize: 10,
       letterSpacing: 2,
-      color: colors.blue,
+      color: colors.accent,
     },
 
     title: {
@@ -456,7 +455,7 @@ function createStyles(colors) {
     },
 
     activeTab: {
-      borderBottomColor: colors.blue,
+      borderBottomColor: colors.accent,
     },
 
     tabText: {
@@ -467,7 +466,7 @@ function createStyles(colors) {
     },
 
     activeTabText: {
-      color: colors.blue,
+      color: colors.accent,
     },
 
     grid: {
@@ -559,13 +558,13 @@ function createStyles(colors) {
     actionButton: {
       height: 48,
       borderRadius: 30,
-      backgroundColor: colors.blue,
+      backgroundColor: colors.accent,
       justifyContent: 'center',
       alignItems: 'center',
     },
 
     actionButtonText: {
-      color: '#FFFFFF',
+      color: colors.onAccent,
       fontFamily: 'GeistMedium',
       fontSize: 10,
       letterSpacing: 1.2,

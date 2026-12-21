@@ -1,4 +1,3 @@
-
 import {
   View,
   Text,
@@ -8,7 +7,6 @@ import {
 } from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
-import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
 export default function ProfileScreen({
@@ -26,13 +24,13 @@ export default function ProfileScreen({
   const styles = createStyles(colors);
 
   const user = session?.user;
-  const name = user?.user_metadata?.full_name || 'Usuário POSEL';
+  const name = user?.user_metadata?.full_name || 'Usuário POSE';
   const email = user?.email || '';
 
   function confirmSignOut() {
     Alert.alert(
       'Sair da conta',
-      'Tem certeza de que deseja sair do POSEL?',
+      'Tem certeza de que deseja sair do POSE?',
       [
         {
           text: 'Cancelar',
@@ -106,7 +104,7 @@ export default function ProfileScreen({
           <Text style={styles.sectionLabel}>APARÊNCIA</Text>
 
           <Text style={styles.settingsDescription}>
-            Escolha como o POSEL deve aparecer.
+            Escolha como o POSE deve aparecer.
           </Text>
 
           <View style={styles.themeOptions}>
@@ -211,7 +209,7 @@ function createStyles(colors) {
       fontFamily: 'GeistMono',
       fontSize: 10,
       letterSpacing: 2,
-      color: colors.blue,
+      color: colors.accent,
       marginBottom: 8,
     },
 
@@ -268,7 +266,7 @@ function createStyles(colors) {
       fontFamily: 'GeistMono',
       fontSize: 9,
       letterSpacing: 1.5,
-      color: colors.blue,
+      color: colors.accent,
       marginBottom: 3,
     },
 
@@ -323,7 +321,7 @@ function createStyles(colors) {
 
     themeOptionSelected: {
       backgroundColor: colors.sand,
-      borderColor: colors.blue,
+      borderColor: colors.accent,
     },
 
     themeIcon: {
@@ -345,7 +343,7 @@ function createStyles(colors) {
     logoutButton: {
       height: 49,
       borderWidth: 1,
-      borderColor: '#B85C50',
+      borderColor: colors.danger,
       borderRadius: 40,
       justifyContent: 'center',
       alignItems: 'center',
@@ -356,7 +354,7 @@ function createStyles(colors) {
       fontFamily: 'GeistMedium',
       fontSize: 10,
       letterSpacing: 1.5,
-      color: '#B85C50',
+      color: colors.danger,
     },
 
     footer: {

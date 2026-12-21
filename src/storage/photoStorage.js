@@ -1,4 +1,3 @@
-
 import { Directory, File, Paths } from 'expo-file-system';
 
 const photosDirectory = new Directory(Paths.document, 'posel-photos');
@@ -28,6 +27,6 @@ export async function deleteLocalPhoto(uri) {
   const photoFile = new File(uri);
 
   if (photoFile.exists) {
-    await photoFile.delete();
+    photoFile.delete();
   }
 }

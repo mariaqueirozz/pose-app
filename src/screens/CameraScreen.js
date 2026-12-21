@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
   Platform,
+  ScrollView,
 } from 'react-native';
 
 import Slider from '@react-native-community/slider';
@@ -34,7 +35,11 @@ import Animated, {
 
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { BRAND, COLORS } from '../theme/colors';
+import PoseLogo from '../components/PoseLogo';
+import CameraIcon from '../components/CameraIcon';
+import { CAMERAS, getCamera, temperatureColor } from '../camera/cameras';
+import { applyCamera } from '../camera/photoFilter';
 
 import {
   addPhoto,
@@ -61,6 +66,15 @@ const isLandscape = width > height;
 const [angle, setAngle] = useState(0);
 const [menuOpen, setMenuOpen] = useState(false);
 const [showGrid, setShowGrid] = useState(false);
+
+// ---------- CÂMERAS (FILTROS) E TEMPERATURA ----------
+const [selectedCamera, setSelectedCamera] = useState('original');
+const [cameraPickerOpen, setCameraPickerOpen] = useState(false);
+const [temperature, setTemperature] = useState(0); // -1 = frio, 1 = quente
+const [temperatureOpen, setTemperatureOpen] = useState(false);
+
+const activeCamera = getCamera(selectedCamera);
+const temperatureLayer = temperatureColor(temperature);
 
 useEffect(() => {
   Accelerometer.setUpdateInterval(300);
@@ -110,7 +124,9 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
 
     // ---------- ZOOM E LENTES DA CÂMERA ----------
   const [availableLenses, setAvailableLenses] = useState([]);
-  const [selectedLens, setSelectedLens] = useState(null);
+  const [selectedLens, setSelectedLens] = useState(
+    'AVCaptureDeviceTypeBuiltInWideAngleCamera'
+  );
   const [cameraZoom, setCameraZoom] = useState(0);
   const [zoomOption, setZoomOption] = useState('1x');
   const [cameraReady, setCameraReady] = useState(false);
@@ -222,21 +238,6 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
     auto: 'flash-auto',
     on: 'flash',
   };
-
-    // ---------- FORMATO (4:3 → 16:9 → 1:1), usa o estado que já existe ----------
-  const formatLabel = {
-    fourThree: '4:3',
-    sixteenNine: '16:9',
-    square: '1:1',
-  };
-
-  function handleCycleFormat() {
-    setCameraFormat((current) => {
-      if (current === 'fourThree') return 'sixteenNine';
-      if (current === 'sixteenNine') return 'square';
-      return 'fourThree';
-    });
-  }
 
   // ---------- INTERFACE FIXA EM RETRATO ----------
   // Os controles ficam sempre na parte de baixo do celular,
@@ -361,6 +362,9 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
   // Edição
   function handleToggleEditing() {
     clearCountdown();
+    setMenuOpen(false);
+    setCameraPickerOpen(false);
+    setTemperatureOpen(false);
     setEditing((current) => !current);
   }
 
@@ -434,7 +438,24 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         throw new Error('A câmera não retornou uma imagem.');
       }
 
-      const internalUri = await savePhotoLocally(photo.uri);
+      let finalUri = photo.uri;
+
+      try {
+        finalUri = await applyCamera(
+          photo.uri,
+          selectedCamera,
+          temperature
+        );
+      } catch (filterError) {
+        console.log('Erro ao aplicar a câmera:', filterError);
+
+        Alert.alert(
+          'Foto salva sem o filtro',
+          'Não foi possível aplicar o visual desta câmera.'
+        );
+      }
+
+      const internalUri = await savePhotoLocally(finalUri);
 
       await addPhoto(internalUri);
       setLastPhotoUri(internalUri);
@@ -449,7 +470,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           await MediaLibrary.saveToLibraryAsync(internalUri);
         } else {
           Alert.alert(
-            'Foto guardada na POSEL',
+            'Foto guardada na POSE',
             'Não foi possível exportar a foto para a galeria do celular. Verifique a permissão.'
           );
         }
@@ -473,7 +494,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
     setCameraReady(false);
     setZoomOption('1x');
     setCameraZoom(0);
-    setSelectedLens(null);
+    setSelectedLens('AVCaptureDeviceTypeBuiltInWideAngleCamera');
 
     setFacing((current) =>
       current === 'back' ? 'front' : 'back'
@@ -523,7 +544,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         <Text style={styles.permissionTitle}>Camera access</Text>
 
         <Text style={styles.permissionText}>
-          A POSEL precisa acessar sua câmera.
+          A POSE precisa acessar sua câmera.
         </Text>
 
         <TouchableOpacity
@@ -577,6 +598,25 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           Alert.alert('Erro na câmera', event.message);
         }}
       />
+
+      {/* PRÉVIA DA CÂMERA E DA TEMPERATURA NO VISOR */}
+      {[activeCamera.preview, temperatureLayer].map((color, index) =>
+        color ? (
+          <View
+            key={index}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: frameTop,
+              left: frameLeft,
+              width: frameWidth,
+              height: frameHeight,
+              borderRadius: 24,
+              backgroundColor: color,
+            }}
+          />
+        ) : null
+      )}
 
       {/* REFERÊNCIA */}
       {currentReference && (
@@ -678,8 +718,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
       {menuOpen && !editing && (
         <View style={[styles.menu, { top: frameTop + 56, right: frameLeft + 12 }]}>
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowGrid((v) => !v)}>
-            <MaterialCommunityIcons name={showGrid ? 'grid' : 'grid-off'} size={22} color="#FFFFFF" style={rotate} />
-            <Text style={styles.menuText}>GRADE {showGrid ? 'LIGADA' : 'DESLIGADA'}</Text>
+            <MaterialCommunityIcons name={showGrid ? 'grid' : 'grid-off'} size={24} color={showGrid ? BRAND.cream : '#FFFFFF'} style={rotate} />
           </TouchableOpacity>
         </View>
       )}
@@ -703,9 +742,9 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           </View>
         </TouchableOpacity>
 
-        <Text style={[styles.headerText, styles.headerTitle]}>
-        POSEL
-        </Text>
+        <View pointerEvents="none" style={styles.headerTitle}>
+          <PoseLogo width={92} color={BRAND.cream} />
+        </View>
 
         {editing ? (
           <TouchableOpacity
@@ -770,7 +809,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
                 step={0.05}
                 value={zoomValue}
                 onValueChange={updateZoom}
-                minimumTrackTintColor={COLORS.blue}
+                minimumTrackTintColor={BRAND.cream}
                 maximumTrackTintColor="#777777"
                 thumbTintColor="#FFFFFF"
               />
@@ -788,7 +827,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
                 step={0.01}
                 value={opacity}
                 onValueChange={setOpacity}
-                minimumTrackTintColor={COLORS.blue}
+                minimumTrackTintColor={BRAND.cream}
                 maximumTrackTintColor="#777777"
                 thumbTintColor="#FFFFFF"
               />
@@ -819,7 +858,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
       )}
 
     {/* SELETOR DE ZOOM DA CÂMERA TRASEIRA */}
-        {!editing && facing === 'back' && (
+        {!editing && !cameraPickerOpen && facing === 'back' && (
         <View style={[styles.zoomSelector, { bottom: height - frameTop - frameHeight + 14 }]}>
             {hasUltraWideLens && (
             <TouchableOpacity
@@ -877,6 +916,101 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         )}
 
 
+    {/* BOTÃO DE TEMPERATURA */}
+    {!editing && !cameraPickerOpen && (
+      <TouchableOpacity
+        style={[
+          styles.temperatureButton,
+          rotate,
+          (temperatureOpen || temperature !== 0) && styles.zoomButtonSelected,
+          {
+            left: frameLeft + 14,
+            bottom: height - frameTop - frameHeight + 14,
+          },
+        ]}
+        onPress={() => setTemperatureOpen((open) => !open)}
+        accessibilityLabel="Temperatura"
+      >
+        <MaterialCommunityIcons
+          name="thermometer"
+          size={22}
+          color={
+            temperatureOpen || temperature !== 0 ? '#000000' : '#FFFFFF'
+          }
+        />
+      </TouchableOpacity>
+    )}
+
+    {/* CONTROLE DE TEMPERATURA */}
+    {!editing && !cameraPickerOpen && temperatureOpen && (
+      <View
+        style={[
+          styles.temperaturePanel,
+          {
+            left: frameLeft + 14,
+            width: frameWidth - 28,
+            bottom: height - frameTop - frameHeight + 66,
+          },
+        ]}
+      >
+        <MaterialCommunityIcons name="snowflake" size={18} color="#7DB5FF" />
+
+        <Slider
+          style={styles.temperatureSlider}
+          minimumValue={0}
+          maximumValue={200}
+          step={5}
+          value={Math.round(temperature * 100) + 100}
+          onValueChange={(value) => setTemperature((value - 100) / 100)}
+          minimumTrackTintColor="#7DB5FF"
+          maximumTrackTintColor="#FFB35C"
+          thumbTintColor="#FFFFFF"
+        />
+
+        <MaterialCommunityIcons name="white-balance-sunny" size={18} color="#FFB35C" />
+
+        <TouchableOpacity
+          style={styles.temperatureReset}
+          onPress={() => setTemperature(0)}
+          accessibilityLabel="Zerar temperatura"
+        >
+          <Text style={styles.temperatureValue}>
+            {temperature > 0 ? '+' : ''}{Math.round(temperature * 100)}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    )}
+
+    {/* ESCOLHA DE CÂMERA */}
+    {!editing && cameraPickerOpen && (
+      <View style={styles.cameraPicker}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.cameraPickerContent}
+        >
+          {CAMERAS.map((camera) => {
+            const selected = camera.id === selectedCamera;
+
+            return (
+              <TouchableOpacity
+                key={camera.id}
+                style={[
+                  styles.cameraOption,
+                  selected && styles.cameraOptionSelected,
+                ]}
+                onPress={() => setSelectedCamera(camera.id)}
+                accessibilityLabel={`Câmera ${camera.name}`}
+              >
+                <CameraIcon camera={camera} size={50} />
+                <Text style={styles.cameraName}>{camera.name}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+    )}
+
     {/* CONTAGEM REGRESSIVA DO TEMPORIZADOR */}
     {countdown !== null && (
       <View pointerEvents="none" style={styles.countdownOverlay}>
@@ -928,7 +1062,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
               size={27}
               color={
                 facing === 'back' && flashMode !== 'off'
-                  ? COLORS.blue
+                  ? BRAND.cream
                   : '#FFFFFF'
               }
             />
@@ -943,7 +1077,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           </TouchableOpacity>
         </View>
 
-        {/* LINHA PRINCIPAL: MINIATURA · DISPARO · FORMATO */}
+        {/* LINHA PRINCIPAL: MINIATURA · DISPARO · CÂMERA */}
         <View style={styles.controlsRow}>
           <View style={[styles.controlsSide, styles.controlsSideLeft]}>
             <TouchableOpacity
@@ -974,7 +1108,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
             accessibilityLabel="Tirar foto"
           >
             {isCapturing ? (
-              <ActivityIndicator color={COLORS.ink} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : countdown !== null ? (
               <View style={styles.shutterCancel} />
             ) : (
@@ -984,11 +1118,12 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
 
           <View style={[styles.controlsSide, styles.controlsSideRight]}>
             <TouchableOpacity
-              style={[styles.formatChip, rotate]}
-              onPress={handleCycleFormat}
-              accessibilityLabel="Formato da câmera"
+              style={[styles.cameraButton, rotate]}
+              onPress={() => setCameraPickerOpen((open) => !open)}
+              disabled={isCapturing}
+              accessibilityLabel="Escolher câmera"
             >
-              <Text style={styles.formatChipText}>{formatLabel[cameraFormat]}</Text>
+              <CameraIcon camera={activeCamera} size={54} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1064,7 +1199,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         left: 0,
         right: 0,
-        textAlign: 'center',
+        alignItems: 'center',
         zIndex: -1,
     },
 
@@ -1078,12 +1213,12 @@ const styles = StyleSheet.create({
   },
 
   editButtonActive: {
-    backgroundColor: COLORS.blue,
-    borderColor: COLORS.blue,
+    backgroundColor: BRAND.cream,
+    borderColor: BRAND.cream,
   },
 
   editButtonText: {
-    color: '#FFFFFF',
+    color: BRAND.ink,
     fontFamily: 'GeistMedium',
     fontSize: 9,
     letterSpacing: 0.8,
@@ -1172,8 +1307,8 @@ const styles = StyleSheet.create({
   },
 
   formatSelected: {
-    borderColor: COLORS.blue,
-    backgroundColor: 'rgba(0,114,168,0.3)',
+    borderColor: BRAND.cream,
+    backgroundColor: 'rgba(245,240,234,0.2)',
   },
 
   formatButtonText: {
@@ -1214,14 +1349,14 @@ const styles = StyleSheet.create({
   },
 
   confirmButton: {
-    backgroundColor: COLORS.blue,
+    backgroundColor: BRAND.cream,
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 30,
   },
 
   confirmButtonText: {
-    color: '#FFFFFF',
+    color: BRAND.ink,
     fontFamily: 'GeistMedium',
     fontSize: 9,
     letterSpacing: 1,
@@ -1264,7 +1399,7 @@ const styles = StyleSheet.create({
     },
 
     timerValue: {
-    color: COLORS.blue,
+    color: BRAND.cream,
     fontFamily: 'GeistMedium',
     fontSize: 16,
     },
@@ -1307,17 +1442,88 @@ const styles = StyleSheet.create({
     height: '100%',
     },
 
-    formatChip: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.85)',
+    cameraButton: {
+    width: 60,
+    height: 60,
     alignItems: 'center',
     justifyContent: 'center',
     },
 
-    formatChipText: {
+    cameraPicker: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 184,
+    zIndex: 9,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    paddingVertical: 12,
+    },
+
+    cameraPickerContent: {
+    paddingHorizontal: 14,
+    gap: 8,
+    },
+
+    cameraOption: {
+    width: 86,
+    alignItems: 'center',
+    gap: 9,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    },
+
+    cameraOptionSelected: {
+    borderColor: BRAND.cream,
+    backgroundColor: 'rgba(245,240,234,0.12)',
+    },
+
+    cameraName: {
+    color: '#FFFFFF',
+    fontFamily: 'GeistMedium',
+    fontSize: 11,
+    },
+
+    temperatureButton: {
+    position: 'absolute',
+    zIndex: 8,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    temperaturePanel: {
+    position: 'absolute',
+    zIndex: 8,
+    height: 48,
+    borderRadius: 24,
+    paddingLeft: 14,
+    paddingRight: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    },
+
+    temperatureSlider: {
+    flex: 1,
+    height: 40,
+    },
+
+    temperatureReset: {
+    width: 46,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    },
+
+    temperatureValue: {
     color: '#FFFFFF',
     fontFamily: 'GeistMono',
     fontSize: 12,
@@ -1327,7 +1533,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 6,
-    backgroundColor: COLORS.blue,
+    backgroundColor: BRAND.cream,
     },
 
     headerBack: {

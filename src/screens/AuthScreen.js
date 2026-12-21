@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import {
   View,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 
 import { COLORS } from '../theme/colors';
+import PoseLogo from '../components/PoseLogo';
 import { supabase } from '../lib/supabase';
 
 export default function AuthScreen() {
@@ -62,7 +62,7 @@ export default function AuthScreen() {
         if (error) throw error;
 
         if (data.session) {
-          setMessage('Conta criada! Bem-vindo ao POSEL.');
+          setMessage('Conta criada! Bem-vindo ao POSE.');
         } else {
           setMessage(
             'Cadastro realizado! Confira seu e-mail para confirmar a conta antes de entrar.'
@@ -128,7 +128,7 @@ export default function AuthScreen() {
         <Text style={styles.topLabel}>PHOTOGRAPHY, REIMAGINED.</Text>
 
         <View style={styles.content}>
-          <Text style={styles.logo}>POSEL</Text>
+          <PoseLogo width={230} color={COLORS.ink} />
 
           <Text style={styles.subtitle}>
             YOUR POSE. YOUR MOMENT.
@@ -278,19 +278,12 @@ const styles = StyleSheet.create({
     paddingVertical: 35,
   },
 
-  logo: {
-    fontFamily: 'System',
-    fontSize: 49,
-    letterSpacing: 9,
-    color: COLORS.ink,
-  },
-
   subtitle: {
     fontFamily: 'GeistMono',
     fontSize: 9,
     letterSpacing: 2,
     color: COLORS.stone,
-    marginTop: 5,
+    marginTop: 18,
   },
 
   separator: {
@@ -302,8 +295,8 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontFamily: 'Geist',
-    fontSize: 23,
+    fontFamily: 'InstrumentSerif',
+    fontSize: 32,
     color: COLORS.ink,
     marginBottom: 8,
   },
@@ -349,14 +342,14 @@ const styles = StyleSheet.create({
   forgotText: {
     fontFamily: 'Geist',
     fontSize: 12,
-    color: COLORS.blue,
+    color: COLORS.accent,
   },
 
   message: {
     width: '100%',
     fontFamily: 'Geist',
     fontSize: 12,
-    color: COLORS.blue,
+    color: COLORS.accent,
     textAlign: 'center',
     marginVertical: 12,
   },
@@ -364,7 +357,7 @@ const styles = StyleSheet.create({
   button: {
     width: '100%',
     height: 50,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.accent,
     borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
@@ -399,7 +392,7 @@ const styles = StyleSheet.create({
   switchAction: {
     fontFamily: 'GeistMedium',
     fontSize: 12,
-    color: COLORS.blue,
+    color: COLORS.accent,
   },
 
   footer: {

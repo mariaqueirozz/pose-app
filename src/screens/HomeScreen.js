@@ -1,9 +1,9 @@
-
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useTheme } from '../theme/ThemeContext';
+import PoseLogo from '../components/PoseLogo';
 
 export default function HomeScreen({ onStart, onOpenProfile }) {
   const { colors, isDark } = useTheme();
@@ -33,20 +33,19 @@ export default function HomeScreen({ onStart, onOpenProfile }) {
       </View>
 
       <View style={styles.content}>
-        <View style={styles.symbolContainer}>
-          <View style={styles.circleLeft} />
-          <View style={styles.circleRight} />
+        {/* LOGO DENTRO DO VISOR */}
+        <View style={styles.viewfinder}>
+          <View style={[styles.corner, styles.cornerTopLeft]} />
+          <View style={[styles.corner, styles.cornerTopRight]} />
+          <View style={[styles.corner, styles.cornerBottomLeft]} />
+          <View style={[styles.corner, styles.cornerBottomRight]} />
 
-          <View style={styles.intersection}>
-            <View style={styles.lensCenter} />
-          </View>
+          <PoseLogo width={232} color={colors.ink} />
+
+          <Text style={styles.subtitle}>
+            YOUR POSE. YOUR MOMENT.
+          </Text>
         </View>
-
-        <Text style={styles.logo}>POSEL</Text>
-
-        <Text style={styles.subtitle}>
-          YOUR POSE. YOUR MOMENT.
-        </Text>
 
         <View style={styles.separator} />
 
@@ -111,60 +110,46 @@ function createStyles(colors) {
       marginTop: -15,
     },
 
-    symbolContainer: {
-      width: 130,
-      height: 95,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 22,
-    },
-
-    circleLeft: {
-      position: 'absolute',
-      width: 78,
-      height: 78,
-      borderRadius: 39,
-      borderWidth: 2.5,
-      borderColor: colors.ink,
-      left: 10,
-    },
-
-    circleRight: {
-      position: 'absolute',
-      width: 78,
-      height: 78,
-      borderRadius: 39,
-      borderWidth: 2.5,
-      borderColor: colors.ink,
-      right: 10,
-    },
-
-    intersection: {
-      position: 'absolute',
-      width: 27,
-      height: 27,
-      borderRadius: 14,
-      backgroundColor: colors.blue,
-      borderWidth: 2,
-      borderColor: colors.bone,
+    viewfinder: {
+      width: 300,
+      height: 230,
       justifyContent: 'center',
       alignItems: 'center',
     },
 
-    lensCenter: {
-      width: 11,
-      height: 11,
-      borderRadius: 6,
-      borderWidth: 1.5,
-      borderColor: colors.bone,
-      backgroundColor: colors.blue,
+    corner: {
+      position: 'absolute',
+      width: 34,
+      height: 34,
+      borderColor: colors.ink,
     },
 
-    logo: {
-      fontFamily: 'System',
-      fontSize: 49,
-      letterSpacing: 9,
-      color: colors.ink,
+    cornerTopLeft: {
+      top: 0,
+      left: 0,
+      borderTopWidth: 2,
+      borderLeftWidth: 2,
+    },
+
+    cornerTopRight: {
+      top: 0,
+      right: 0,
+      borderTopWidth: 2,
+      borderRightWidth: 2,
+    },
+
+    cornerBottomLeft: {
+      bottom: 0,
+      left: 0,
+      borderBottomWidth: 2,
+      borderLeftWidth: 2,
+    },
+
+    cornerBottomRight: {
+      bottom: 0,
+      right: 0,
+      borderBottomWidth: 2,
+      borderRightWidth: 2,
     },
 
     subtitle: {
@@ -172,7 +157,7 @@ function createStyles(colors) {
       fontSize: 9,
       letterSpacing: 2,
       color: colors.stone,
-      marginTop: 5,
+      marginTop: 18,
     },
 
     separator: {
@@ -194,7 +179,7 @@ function createStyles(colors) {
     button: {
       width: 190,
       height: 48,
-      backgroundColor: colors.ink,
+      backgroundColor: colors.accent,
       borderRadius: 40,
       justifyContent: 'center',
       alignItems: 'center',
@@ -205,7 +190,7 @@ function createStyles(colors) {
       fontFamily: 'GeistMedium',
       fontSize: 10,
       letterSpacing: 2,
-      color: colors.bone,
+      color: colors.onAccent,
     },
 
     footer: {

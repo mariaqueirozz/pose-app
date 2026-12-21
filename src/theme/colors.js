@@ -1,25 +1,35 @@
+// Cores da marca POSE
+export const BRAND = {
+  cream: '#F5F0EA',
+  ink: '#1B1B1B',
+  gray: '#898884',
+};
 
 export const THEMES = {
   light: {
-    bone: '#F3EFE9',
-    sand: '#D8CBBE',
-    taupe: '#A58A72',
-    stone: '#77716B',
-    ink: '#292622',
-    blue: '#0072A8',
+    bone: BRAND.cream,
+    sand: '#DEDAD4',
+    taupe: BRAND.gray,
+    stone: '#6B6A66',
+    ink: BRAND.ink,
+    accent: BRAND.ink,
+    onAccent: BRAND.cream,
+    danger: '#A23B32',
     card: '#FFFFFF',
-    border: '#E5DDD4',
+    border: '#DEDAD4',
   },
 
   dark: {
-    bone: '#191919',
-    sand: '#30302F',
-    taupe: '#A58A72',
-    stone: '#AAA39B',
-    ink: '#F3EFE9',
-    blue: '#45A9D6',
-    card: '#242424',
-    border: '#41403E',
+    bone: BRAND.ink,
+    sand: '#3A3A39',
+    taupe: BRAND.gray,
+    stone: '#A9A7A2',
+    ink: BRAND.cream,
+    accent: BRAND.cream,
+    onAccent: BRAND.ink,
+    danger: '#E58A7F',
+    card: '#262626',
+    border: '#3A3A39',
   },
 };
 

@@ -1,4 +1,3 @@
-
 import 'react-native-gesture-handler';
 
 import { useEffect, useState } from 'react';
@@ -98,7 +97,7 @@ export default function App() {
   if (!fontsLoaded || authLoading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={COLORS.blue} />
+        <ActivityIndicator size="large" color={COLORS.accent} />
       </View>
     );
   }
