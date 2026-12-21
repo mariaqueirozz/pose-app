@@ -3,26 +3,24 @@
 // Para mudar o visual de uma câmera, mexa só nestes números:
 //   warmth      temperatura: -1 = bem azul, 0 = neutro, 1 = bem amarelo
 //   tint        -1 = esverdeado, 1 = rosado
-//   contrast    1 = normal
+//   contrast    0 = normal, 1 = bem forte
 //   saturation  1 = normal, 0 = preto e branco
-//   brightness  0 = normal, 0.05 = um pouco mais claro
+//   brightness  0 = normal, 0.1 = um pouco mais claro
 //   fade        0 = pretos fortes, 0.1 = pretos lavados
-//   glow        0 = sem brilho, 0.4 = brilho sonhador
-//   grain       0 = sem grão, 0.5 = bastante grão
-//   vignette    0 = sem borda escura, 0.6 = borda bem escura
+//   grain       0 = sem grão, 0.1 = grão leve (mais que isso piora a foto)
+//   vignette    0 = sem borda escura, 0.5 = borda bem escura
 //   leak        0 = sem vazamento de luz, 0.6 = forte
 //
-// body e lens são as cores do desenho da camerazinha.
 // preview é a cor mostrada por cima do visor antes da foto.
+// A ordem da lista é a mesma dos desenhos em assets/cameras.png.
 
 const NORMAL = {
   warmth: 0,
   tint: 0,
-  contrast: 1,
+  contrast: 0,
   saturation: 1,
   brightness: 0,
   fade: 0,
-  glow: 0,
   grain: 0,
   vignette: 0,
   leak: 0,
@@ -32,123 +30,106 @@ export const CAMERAS = [
   {
     id: 'original',
     name: 'Original',
-    body: '#F5F0EA',
-    lens: '#1B1B1B',
+    picture: 0,
     preview: null,
     look: NORMAL,
   },
   {
     id: 'solar',
     name: 'Solar',
-    body: '#E0A63A',
-    lens: '#3A2A12',
+    picture: 1,
     preview: 'rgba(255,170,40,0.15)',
     look: {
       ...NORMAL,
       warmth: 0.6,
-      contrast: 1.08,
-      saturation: 1.1,
-      fade: 0.03,
-      grain: 0.22,
-      vignette: 0.25,
+      contrast: 0.2,
+      saturation: 1.12,
+      vignette: 0.12,
     },
   },
   {
     id: 'ambar',
     name: 'Âmbar 35',
-    body: '#B5532E',
-    lens: '#2B1710',
+    picture: 2,
     preview: 'rgba(255,150,80,0.16)',
     look: {
       ...NORMAL,
-      warmth: 0.35,
-      tint: 0.15,
-      contrast: 0.98,
-      saturation: 1.02,
-      fade: 0.07,
-      glow: 0.35,
-      grain: 0.32,
-      vignette: 0.2,
-      leak: 0.5,
+      warmth: 0.38,
+      tint: 0.2,
+      contrast: 0.15,
+      saturation: 1.04,
+      fade: 0.035,
+      grain: 0.07,
+      vignette: 0.12,
+      leak: 0.32,
     },
   },
   {
     id: 'digi',
     name: 'Digi 00',
-    body: '#9DB4CC',
-    lens: '#22303F',
+    picture: 3,
     preview: 'rgba(80,150,255,0.13)',
     look: {
       ...NORMAL,
-      warmth: -0.4,
-      contrast: 1.16,
-      saturation: 1.08,
-      brightness: 0.03,
-      grain: 0.12,
+      warmth: -0.35,
+      contrast: 0.35,
+      saturation: 1.14,
+      brightness: 0.06,
     },
   },
   {
     id: 'gelo',
     name: 'Gelo',
-    body: '#5E8FB0',
-    lens: '#12212C',
+    picture: 4,
     preview: 'rgba(40,130,230,0.2)',
     look: {
       ...NORMAL,
       warmth: -0.75,
       tint: -0.1,
-      contrast: 1.02,
-      saturation: 0.8,
-      fade: 0.06,
-      grain: 0.2,
-      vignette: 0.2,
+      contrast: 0.12,
+      saturation: 0.86,
+      fade: 0.02,
+      vignette: 0.1,
     },
   },
   {
     id: 'noturna',
     name: 'Noturna',
-    body: '#3A3A3C',
-    lens: '#0C0C0D',
+    picture: 5,
     preview: 'rgba(0,0,0,0.16)',
     look: {
       ...NORMAL,
-      contrast: 1.32,
-      saturation: 0.88,
-      brightness: -0.03,
-      grain: 0.24,
-      vignette: 0.42,
+      contrast: 0.75,
+      saturation: 0.92,
+      brightness: -0.08,
+      vignette: 0.32,
     },
   },
   {
     id: 'pastel',
     name: 'Pastel 120',
-    body: '#E7B9BE',
-    lens: '#5C3B42',
+    picture: 6,
     preview: 'rgba(255,215,220,0.18)',
     look: {
       ...NORMAL,
-      warmth: 0.08,
-      tint: 0.25,
-      contrast: 0.86,
-      saturation: 0.82,
-      brightness: 0.05,
-      fade: 0.09,
-      glow: 0.3,
-      grain: 0.12,
+      warmth: 0.1,
+      tint: 0.4,
+      saturation: 0.8,
+      brightness: 0.18,
+      fade: 0.05,
     },
   },
   {
     id: 'mono',
     name: 'Mono',
-    body: '#8B8B8B',
-    lens: '#1B1B1B',
+    picture: 7,
     preview: 'rgba(128,128,128,0.4)',
     look: {
       ...NORMAL,
+      contrast: 0.55,
       saturation: 0,
-      contrast: 1.24,
-      grain: 0.34,
-      vignette: 0.35,
+      grain: 0.08,
+      vignette: 0.2,
     },
   },
 ];

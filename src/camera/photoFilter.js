@@ -1,6 +1,8 @@
 import {
   BlendMode,
+  FilterMode,
   ImageFormat,
+  MipmapMode,
   Skia,
   TileMode,
 } from '@shopify/react-native-skia';
@@ -8,33 +10,74 @@ import { File, Paths } from 'expo-file-system';
 
 import { getCamera } from './cameras';
 
-// Junta cor, contraste, brilho e temperatura em uma única matriz
-function buildColorMatrix(look, temperature) {
+// Muda só a cor de cada pixel, sem perder nitidez.
+// As curvas mantêm o branco e o preto no lugar, para nada estourar.
+const COLOR_CODE = `
+uniform shader photo;
+uniform float3 gain;
+uniform float saturation;
+uniform float contrast;
+uniform float brightness;
+uniform float fade;
+
+half4 main(float2 position) {
+  float3 color = clamp(photo.eval(position).rgb, 0.0, 1.0);
+
+  color = pow(color, float3(1.0 / (1.0 + brightness)));
+  color = pow(color, 1.0 / gain);
+
+  float strongest = max(gain.r, max(gain.g, gain.b));
+  color *= mix(float3(1.0), gain / strongest, 0.55);
+
+  float light = dot(color, float3(0.2126, 0.7152, 0.0722));
+  color = clamp(mix(float3(light), color, saturation), 0.0, 1.0);
+
+  float3 curve = color * color * (3.0 - 2.0 * color);
+  color = mix(color, curve, contrast);
+  color = color * (1.0 - fade) + fade;
+
+  return half4(half3(clamp(color, 0.0, 1.0)), 1.0);
+}
+`;
+
+let colorEffect = null;
+
+function getColorEffect() {
+  if (!colorEffect) {
+    colorEffect = Skia.RuntimeEffect.Make(COLOR_CODE);
+  }
+
+  if (!colorEffect) throw new Error('Não foi possível criar o filtro.');
+
+  return colorEffect;
+}
+
+function createColorShader(image, look, temperature) {
   const warmth = Math.max(-1.5, Math.min(1.5, look.warmth + temperature));
 
-  const gains = [
+  const gain = [
     1 + 0.16 * warmth + 0.05 * look.tint,
     1 + 0.02 * warmth - 0.07 * look.tint,
-    1 - 0.24 * warmth + 0.05 * look.tint,
+    1 - 0.22 * warmth + 0.05 * look.tint,
   ];
 
-  const luma = [0.2126, 0.7152, 0.0722];
-  const s = look.saturation;
-  const range = look.contrast * (1 - look.fade);
-  const offset =
-    (0.5 - 0.5 * look.contrast + look.brightness) * (1 - look.fade) +
-    look.fade;
+  const photo = image.makeShaderOptions(
+    TileMode.Clamp,
+    TileMode.Clamp,
+    FilterMode.Nearest,
+    MipmapMode.None
+  );
 
-  const rows = gains.map((gain, row) => [
-    ...luma.map(
-      (weight, column) =>
-        gain * range * (weight * (1 - s) + (row === column ? s : 0))
-    ),
-    0,
-    offset,
-  ]);
-
-  return [...rows[0], ...rows[1], ...rows[2], 0, 0, 0, 1, 0];
+  return getColorEffect().makeShaderWithChildren(
+    [
+      ...gain,
+      look.saturation,
+      look.contrast,
+      look.brightness,
+      look.fade,
+    ],
+    [photo]
+  );
 }
 
 // Desenha a foto com o visual da câmera escolhida
@@ -43,26 +86,11 @@ export function drawLook(canvas, image, look, temperature) {
   const height = image.height();
   const longSide = Math.max(width, height);
   const area = Skia.XYWHRect(0, 0, width, height);
-
-  const colorFilter = Skia.ColorFilter.MakeMatrix(
-    buildColorMatrix(look, temperature)
-  );
+  const colorShader = createColorShader(image, look, temperature);
 
   const base = Skia.Paint();
-  base.setColorFilter(colorFilter);
-  canvas.drawImage(image, 0, 0, base);
-
-  if (look.glow > 0) {
-    const blur = longSide * 0.012;
-    const glow = Skia.Paint();
-    glow.setColorFilter(colorFilter);
-    glow.setImageFilter(
-      Skia.ImageFilter.MakeBlur(blur, blur, TileMode.Clamp, null)
-    );
-    glow.setBlendMode(BlendMode.Screen);
-    glow.setAlphaf(look.glow);
-    canvas.drawImage(image, 0, 0, glow);
-  }
+  base.setShader(colorShader);
+  canvas.drawRect(area, base);
 
   if (look.leak > 0) {
     const leak = Skia.Paint();
@@ -102,7 +130,7 @@ export function drawLook(canvas, image, look, temperature) {
   }
 
   if (look.grain > 0) {
-    const frequency = Math.min(0.9, 1100 / longSide);
+    const frequency = 0.8;
     const grain = Skia.Paint();
     grain.setShader(
       Skia.Shader.MakeFractalNoise(
@@ -141,7 +169,8 @@ export async function applyCamera(uri, cameraId, temperature = 0) {
 
   const surface = Skia.Surface.MakeOffscreen(
     image.width(),
-    image.height()
+    image.height(),
+    { colorSpace: 'display-p3' } // mesmas cores da câmera do iPhone
   );
 
   if (!surface) throw new Error('Não foi possível preparar o filtro.');
@@ -150,7 +179,7 @@ export async function applyCamera(uri, cameraId, temperature = 0) {
   surface.flush();
 
   const result = surface.makeImageSnapshot().makeNonTextureImage();
-  const bytes = result.encodeToBytes(ImageFormat.JPEG, 95);
+  const bytes = result.encodeToBytes(ImageFormat.JPEG, 100);
 
   const output = new File(Paths.cache, `pose-filtro-${Date.now()}.jpg`);
   await output.write(bytes);
