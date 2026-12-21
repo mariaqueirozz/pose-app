@@ -40,6 +40,12 @@ import PoseLogo from '../components/PoseLogo';
 import CameraIcon from '../components/CameraIcon';
 import CameraEditor from '../components/CameraEditor';
 import LiveFilter from '../components/LiveFilter';
+import DateStampPreview from '../components/DateStampPreview';
+import {
+  loadStampColor,
+  saveStampColor,
+  STAMP_COLORS,
+} from '../camera/dateStamp';
 import { LIVE_FILTER_AVAILABLE } from '../camera/lookShader';
 import { CAMERAS, getCamera, temperatureColor } from '../camera/cameras';
 import { applyCamera } from '../camera/photoFilter';
@@ -74,6 +80,22 @@ const isLandscape = width > height;
 const [angle, setAngle] = useState(0);
 const [menuOpen, setMenuOpen] = useState(false);
 const [showGrid, setShowGrid] = useState(false);
+
+// ---------- DATA E HORA NA FOTO ----------
+const [stampColor, setStampColor] = useState(null); // null = desligada
+
+useEffect(() => {
+  loadStampColor()
+    .then(setStampColor)
+    .catch((error) => console.log('Erro ao carregar a data:', error));
+}, []);
+
+function changeStamp(color) {
+  setStampColor(color);
+  saveStampColor(color).catch((error) => {
+    console.log('Erro ao salvar a data:', error);
+  });
+}
 
 // ---------- CÂMERAS (FILTROS) E TEMPERATURA ----------
 const [selectedCamera, setSelectedCamera] = useState('original');
@@ -515,6 +537,7 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
 
     try {
       setIsCapturing(true);
+      const captureDate = new Date();
 
       const photo = await cameraRef.current.takePictureAsync({
         quality: 1,
@@ -535,7 +558,8 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
             id: exposure === 0 ? activeCamera.id : 'com-exposicao',
             look: activeLook,
           },
-          temperature
+          temperature,
+          stampColor ? { color: stampColor, date: captureDate } : null
         );
       } catch (filterError) {
         console.log('Erro ao aplicar a câmera:', filterError);
@@ -815,6 +839,22 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
         </View>
       )}
 
+      {/* DATA E HORA NO VISOR */}
+      {stampColor && !editing && !editorOpen && !cameraPickerOpen && (
+        <DateStampPreview
+          width={frameWidth}
+          height={frameHeight}
+          angle={angle}
+          color={stampColor}
+          style={{
+            position: 'absolute',
+            top: frameTop,
+            left: frameLeft,
+            zIndex: 2,
+          }}
+        />
+      )}
+
       {/* TOCAR FORA FECHA O MENU DOS 3 PONTINHOS */}
       {menuOpen && !editing && (
         <TouchableOpacity
@@ -842,6 +882,37 @@ const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowGrid((v) => !v)}>
             <MaterialCommunityIcons name={showGrid ? 'grid' : 'grid-off'} size={24} color={showGrid ? BRAND.cream : '#FFFFFF'} style={rotate} />
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => changeStamp(stampColor ? null : STAMP_COLORS[0])}
+            accessibilityLabel="Data e hora na foto"
+          >
+            <MaterialCommunityIcons
+              name="calendar-clock"
+              size={24}
+              color={stampColor || '#FFFFFF'}
+              style={rotate}
+            />
+          </TouchableOpacity>
+
+          {/* CORES DA DATA */}
+          {stampColor && STAMP_COLORS.map((color) => (
+            <TouchableOpacity
+              key={color}
+              style={styles.stampOption}
+              onPress={() => changeStamp(color)}
+              accessibilityLabel={`Cor da data ${color}`}
+            >
+              <View
+                style={[
+                  styles.stampColor,
+                  { backgroundColor: color },
+                  color === stampColor && styles.stampColorSelected,
+                ]}
+              />
+            </TouchableOpacity>
+          ))}
         </View>
       )}
 
@@ -1939,6 +2010,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 6,
   },
+  stampOption: { height: 36, alignItems: 'center', justifyContent: 'center' },
+  stampColor: { width: 20, height: 20, borderRadius: 10, opacity: 0.55 },
+  stampColorSelected: { opacity: 1, borderWidth: 2.5, borderColor: '#FFFFFF', width: 26, height: 26, borderRadius: 13 },
   menuBackdrop: { ...StyleSheet.absoluteFill, zIndex: 11 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
   menuText: { color: '#FFFFFF', fontFamily: 'GeistMono', fontSize: 11 },

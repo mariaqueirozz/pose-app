@@ -8,6 +8,7 @@ import {
 } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
 
+import { drawDateStamp } from './dateStamp';
 import {
   getLookValues,
   LOOK_FUNCTION,
@@ -212,8 +213,9 @@ export function createPreview(image, look, areaWidth, areaHeight) {
 }
 
 // Aplica a câmera na foto e devolve o endereço da foto pronta
-export async function applyCamera(uri, camera, temperature = 0) {
-  if (camera.id === 'original' && temperature === 0) return uri;
+// stamp = { color, date } escreve a data e a hora na foto
+export async function applyCamera(uri, camera, temperature = 0, stamp = null) {
+  if (camera.id === 'original' && temperature === 0 && !stamp) return uri;
 
   const { look } = camera;
 
@@ -231,6 +233,17 @@ export async function applyCamera(uri, camera, temperature = 0) {
   if (!surface) throw new Error('Não foi possível preparar o filtro.');
 
   drawLook(surface.getCanvas(), image, look, temperature);
+
+  if (stamp) {
+    drawDateStamp(
+      surface.getCanvas(),
+      image.width(),
+      image.height(),
+      stamp.date,
+      stamp.color
+    );
+  }
+
   surface.flush();
 
   const result = surface.makeImageSnapshot().makeNonTextureImage();
