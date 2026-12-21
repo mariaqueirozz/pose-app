@@ -1,6 +1,6 @@
-
 import { useRef, useState, useEffect } from 'react';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { Accelerometer } from 'expo-sensors';
 
 
 import {
@@ -54,43 +54,56 @@ export default function CameraScreen({
   const cameraRef = useRef(null);
 const { width, height } = useWindowDimensions();
 
-const [orientation, setOrientation] = useState(
-  ScreenOrientation.Orientation.PORTRAIT_UP
-);
+// Só é "deitado" no desktop/web; no celular a tela fica travada em pé
+const isLandscape = width > height;
+
+// ---------- ROTAÇÃO DOS ÍCONES E DA REFERÊNCIA ----------
+const [angle, setAngle] = useState(0);
+const [menuOpen, setMenuOpen] = useState(false);
+const [showGrid, setShowGrid] = useState(false);
 
 useEffect(() => {
-  let subscription;
+  Accelerometer.setUpdateInterval(300);
 
-  async function detectOrientation() {
-    const currentOrientation =
-      await ScreenOrientation.getOrientationAsync();
+  const sub = Accelerometer.addListener(({ x, y }) => {
+    // Android usa o sinal contrário ao do iPhone
+    const sign = Platform.OS === 'android' ? -1 : 1;
 
-    setOrientation(currentOrientation);
-  }
+    if (x * sign < -0.7) setAngle(90);
+    else if (x * sign > 0.7) setAngle(-90);
+    else if (y * sign < -0.7) setAngle(0);
+  });
 
-  detectOrientation();
-
-  subscription =
-    ScreenOrientation.addOrientationChangeListener((event) => {
-      setOrientation(event.orientationInfo.orientation);
-    });
-
-  return () => {
-    if (subscription) {
-      ScreenOrientation.removeOrientationChangeListener(subscription);
-    }
-  };
+  return () => sub.remove();
 }, []);
 
-const isLandscape =
-  orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
-  orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+// Animação suave até o novo ângulo
+const [animatedAngle, setAnimatedAngle] = useState(0);
+const angleRef = useRef(0);
 
-const footerOnLeft =
-  orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT;
+useEffect(() => {
+  const from = angleRef.current;
+  const start = Date.now();
+  let frame;
 
-const footerOnRight =
-  orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+  function step() {
+    const t = Math.min((Date.now() - start) / 300, 1); // duração em ms
+    const eased = 1 - Math.pow(1 - t, 3); // desacelera no final
+    const value = from + (angle - from) * eased;
+
+    angleRef.current = value;
+    setAnimatedAngle(value);
+
+    if (t < 1) frame = requestAnimationFrame(step);
+  }
+
+  frame = requestAnimationFrame(step);
+
+  return () => cancelAnimationFrame(frame);
+}, [angle]);
+
+const rotate = { transform: [{ rotate: `${animatedAngle}deg` }] };
+
   const [permission, requestPermission] = useCameraPermissions();
 
   const [facing, setFacing] = useState('back');
@@ -307,14 +320,6 @@ const footerOnRight =
         'AVCaptureDeviceTypeBuiltInUltraWideCamera'
     );
 
-  const hasTelephotoLens =
-    Platform.OS === 'ios' &&
-    availableLenses.some(
-        (lens) =>
-        lens.deviceType ===
-        'AVCaptureDeviceTypeBuiltInTelephotoCamera'
-    );
-
   // Área reservada para a referência.
   // Fixa: é a mesma dentro e fora do modo de edição.
   const area = isLandscape
@@ -343,6 +348,15 @@ const footerOnRight =
 
   const frameTop =
     area.top + (availableHeight - frameHeight) / 2;
+
+  // Referência gira junto com o celular
+  // O tamanho também muda aos poucos, para a imagem não dar um "pulo"
+  const turn = Math.min(Math.abs(animatedAngle) / 90, 1);
+  const referenceRotation = {
+    width: frameWidth + (frameHeight - frameWidth) * turn,
+    height: frameHeight + (frameWidth - frameHeight) * turn,
+    ...rotate,
+  };
 
   // Edição
   function handleToggleEditing() {
@@ -412,7 +426,7 @@ const footerOnRight =
       setIsCapturing(true);
 
       const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.95,
+        quality: 1,
         skipProcessing: false,
       });
 
@@ -457,6 +471,9 @@ const footerOnRight =
     if (isCapturing || countdown !== null) return;
 
     setCameraReady(false);
+    setZoomOption('1x');
+    setCameraZoom(0);
+    setSelectedLens(null);
 
     setFacing((current) =>
       current === 'back' ? 'front' : 'back'
@@ -464,117 +481,37 @@ const footerOnRight =
   }
 
   async function handleCameraReady() {
-    console.log('ENTROU NA FUNÇÃO DA CÂMERA');
     setCameraReady(true);
 
-  if (Platform.OS !== 'ios' || facing !== 'back') return;
-
-  try {
-    const lenses = await cameraRef.current?.getAvailableLensesAsync();
-
-    console.log('LENTES DO IPHONE:', lenses);
-
-    setAvailableLenses(lenses || []);
-
-    const ultraWide = lenses?.find(
-      lens =>
-        lens.deviceType ===
-        'AVCaptureDeviceTypeBuiltInUltraWideCamera'
-    );
-
-    if (ultraWide) {
-      setSelectedLens(ultraWide.deviceType);
-    }
-  } catch (error) {
-    console.log('Erro ao detectar lentes:', error);
-  }
-}
-
-
-  function handleAvailableLensesChanged(event) {
     if (Platform.OS !== 'ios') return;
 
-    const lenses = event?.lenses || [];
-    console.log('LENTES DETECTADAS:', JSON.stringify(lenses, null, 2));
+    try {
+      const lenses = await cameraRef.current?.getAvailableLensesAsync();
+      setAvailableLenses(lenses || []);
+    } catch (error) {
+      console.log('Erro ao detectar lentes:', error);
+    }
+  }
 
-    setAvailableLenses(lenses);
+  function handleAvailableLensesChanged(event) {
+    setAvailableLenses(event?.lenses || []);
+  }
 
-    const mainLens = lenses.find(
-        (lens) =>
-        lens.deviceType ===
-        'AVCaptureDeviceTypeBuiltInWideAngleCamera'
-    );
+  function handleSelectZoom(option) {
+    setZoomOption(option);
 
-    const ultraWideLens = lenses.find(
-        (lens) =>
-        lens.deviceType ===
-        'AVCaptureDeviceTypeBuiltInUltraWideCamera'
-    );
-
-    const telephotoLens = lenses.find(
-        (lens) =>
-        lens.deviceType ===
-        'AVCaptureDeviceTypeBuiltInTelephotoCamera'
-    );
-
-    if (mainLens) {
-        setSelectedLens(mainLens.deviceType);
+    if (Platform.OS === 'ios') {
+      setSelectedLens(
+        option === '0.5x'
+          ? 'AVCaptureDeviceTypeBuiltInUltraWideCamera'
+          : 'AVCaptureDeviceTypeBuiltInWideAngleCamera'
+      );
     }
 
-    console.log('Lentes disponíveis:', {
-        principal: !!mainLens,
-        ultraWide: !!ultraWideLens,
-        teleobjetiva: !!telephotoLens,
-    });
-    }
-
-    function handleSelectZoom(option) {
-        setZoomOption(option);
-
-        if (Platform.OS === 'ios') {
-            const ultraWide = availableLenses.find(
-            (lens) =>
-                lens.deviceType ===
-                'AVCaptureDeviceTypeBuiltInUltraWideCamera'
-            );
-
-            const mainLens = availableLenses.find(
-            (lens) =>
-                lens.deviceType ===
-                'AVCaptureDeviceTypeBuiltInWideAngleCamera'
-            );
-
-            const telephoto = availableLenses.find(
-            (lens) =>
-                lens.deviceType ===
-                'AVCaptureDeviceTypeBuiltInTelephotoCamera'
-            );
-
-            if (option === '0.5x' && ultraWide) {
-            setSelectedLens(ultraWide.deviceType);
-            setCameraZoom(0);
-            return;
-            }
-
-            if (option === '1x' && mainLens) {
-            setSelectedLens(mainLens.deviceType);
-            setCameraZoom(0);
-            return;
-            }
-
-            if (option === '2x' && telephoto) {
-            setSelectedLens(telephoto.deviceType);
-            setCameraZoom(0);
-            return;
-            }
-
-            // Sem lente física correspondente: usa zoom digital.
-            setSelectedLens(mainLens?.deviceType || null);
-        }
-
-        // Zoom digital: o Expo usa uma escala normalizada de 0 a 1.
-        setCameraZoom(option === '1x' ? 0 : 0.15);
-    }
+    // Ajuste fino do 2x: compare com a câmera do celular
+    const zoom2x = Platform.OS === 'ios' ? 0.14 : 0.25;
+    setCameraZoom(option === '2x' ? zoom2x : 0);
+  }
 
   if (!permission) {
     return <View style={styles.container} />;
@@ -658,6 +595,7 @@ const footerOnRight =
                   source={{ uri: currentReference }}
                   style={[
                     styles.referenceImage,
+                    referenceRotation,
                     { opacity },
                   ]}
                   resizeMode="contain"
@@ -676,6 +614,7 @@ const footerOnRight =
                 source={{ uri: currentReference }}
                 style={[
                   styles.referenceImage,
+                  referenceRotation,
                   { opacity },
                 ]}
                 resizeMode="contain"
@@ -701,6 +640,31 @@ const footerOnRight =
         />
       )}
 
+      {/* GRADE */}
+      {showGrid && (
+        <View
+          pointerEvents="none"
+          style={[styles.grid, { top: frameTop, left: frameLeft, width: frameWidth, height: frameHeight }]}
+        >
+          {['33.33%', '66.66%'].map((pos) => (
+            <View key={`v${pos}`} style={[styles.gridLine, { left: pos, top: 0, bottom: 0, width: 1 }]} />
+          ))}
+          {['33.33%', '66.66%'].map((pos) => (
+            <View key={`h${pos}`} style={[styles.gridLine, { top: pos, left: 0, right: 0, height: 1 }]} />
+          ))}
+        </View>
+      )}
+
+      {/* MENU DOS 3 PONTINHOS */}
+      {menuOpen && !editing && (
+        <View style={styles.menu}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => setShowGrid((v) => !v)}>
+            <MaterialCommunityIcons name={showGrid ? 'grid' : 'grid-off'} size={22} color="#FFFFFF" style={rotate} />
+            <Text style={styles.menuText}>GRADE {showGrid ? 'LIGADA' : 'DESLIGADA'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* CABEÇALHO */}
       <View
         style={[
@@ -712,6 +676,7 @@ const footerOnRight =
           <View style={styles.headerBack}>
             <MaterialCommunityIcons
               name="chevron-left"
+              style={rotate}
               size={18}
               color="#FFFFFF"
             />
@@ -731,7 +696,13 @@ const footerOnRight =
             <Text style={styles.editButtonText}>FECHAR EDIÇÃO</Text>
           </TouchableOpacity>
         ) : (
-          <View style={styles.headerSpacer} />
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={() => setMenuOpen((open) => !open)}
+            accessibilityLabel="Mais opções"
+          >
+            <MaterialCommunityIcons name="dots-vertical" size={26} color="#FFFFFF" style={rotate} />
+          </TouchableOpacity>
         )}
       </View>
 
@@ -837,10 +808,10 @@ const footerOnRight =
     {/* SELETOR DE ZOOM DA CÂMERA TRASEIRA */}
         {!editing && facing === 'back' && (
         <View style={styles.zoomSelector}>
-            {(
+            {hasUltraWideLens && (
             <TouchableOpacity
                 style={[
-                styles.zoomButton,
+                styles.zoomButton, rotate,
                 zoomOption === '0.5x' && styles.zoomButtonSelected,
                 ]}
                 onPress={() => handleSelectZoom('0.5x')}
@@ -858,7 +829,7 @@ const footerOnRight =
 
             <TouchableOpacity
             style={[
-                styles.zoomButton,
+                styles.zoomButton, rotate,
                 zoomOption === '1x' && styles.zoomButtonSelected,
             ]}
             onPress={() => handleSelectZoom('1x')}
@@ -875,7 +846,7 @@ const footerOnRight =
 
             <TouchableOpacity
             style={[
-                styles.zoomButton,
+                styles.zoomButton, rotate,
                 zoomOption === '2x' && styles.zoomButtonSelected,
             ]}
             onPress={() => handleSelectZoom('2x')}
@@ -896,7 +867,7 @@ const footerOnRight =
     {/* CONTAGEM REGRESSIVA DO TEMPORIZADOR */}
     {countdown !== null && (
       <View pointerEvents="none" style={styles.countdownOverlay}>
-        <Text style={styles.countdownText}>{countdown}</Text>
+        <Text style={[styles.countdownText, rotate]}>{countdown}</Text>
       </View>
     )}
 
@@ -907,7 +878,7 @@ const footerOnRight =
         {/* FILEIRA DE FERRAMENTAS */}
         <View style={styles.toolsRow}>
           <TouchableOpacity
-            style={styles.toolButton}
+            style={[styles.toolButton, rotate]}
             onPress={handleChooseReference}
             accessibilityLabel="Trocar foto de referência"
           >
@@ -915,7 +886,7 @@ const footerOnRight =
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.toolButton}
+            style={[styles.toolButton, rotate]}
             onPress={handleToggleEditing}
             accessibilityLabel="Ajustar referência"
           >
@@ -923,7 +894,7 @@ const footerOnRight =
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.toolButton}
+            style={[styles.toolButton, rotate]}
             onPress={handleTimer}
             accessibilityLabel="Temporizador"
           >
@@ -935,7 +906,7 @@ const footerOnRight =
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.toolButton}
+            style={[styles.toolButton, rotate]}
             onPress={handleFlash}
             accessibilityLabel="Flash"
           >
@@ -951,7 +922,7 @@ const footerOnRight =
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.toolButton}
+            style={[styles.toolButton, rotate]}
             onPress={handleFlipCamera}
             accessibilityLabel="Inverter câmera"
           >
@@ -963,7 +934,7 @@ const footerOnRight =
         <View style={styles.controlsRow}>
           <View style={[styles.controlsSide, styles.controlsSideLeft]}>
             <TouchableOpacity
-              style={styles.thumbButton}
+              style={[styles.thumbButton, rotate]}
               onPress={onOpenGallery}
               accessibilityLabel="Abrir galeria"
             >
@@ -1000,7 +971,7 @@ const footerOnRight =
 
           <View style={[styles.controlsSide, styles.controlsSideRight]}>
             <TouchableOpacity
-              style={styles.formatChip}
+              style={[styles.formatChip, rotate]}
               onPress={handleCycleFormat}
               accessibilityLabel="Formato da câmera"
             >
@@ -1486,4 +1457,19 @@ const styles = StyleSheet.create({
   zoomTextSelected: {
     color: '#000000',
   },
+
+  menuButton: { width: 56, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  menu: {
+    position: 'absolute',
+    top: 120,
+    right: 22,
+    zIndex: 11,
+    backgroundColor: 'rgba(20,20,20,0.94)',
+    borderRadius: 14,
+    padding: 6,
+  },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  menuText: { color: '#FFFFFF', fontFamily: 'GeistMono', fontSize: 11 },
+  grid: { position: 'absolute', zIndex: 2 },
+  gridLine: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.5)' },
 });
